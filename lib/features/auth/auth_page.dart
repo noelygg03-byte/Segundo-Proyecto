@@ -185,15 +185,10 @@ class _AuthPageState extends State<AuthPage>
   Widget _buildFullscreenLayout(BoxConstraints constraints, bool recovery) {
     final compact = constraints.maxWidth < 600;
     final horizontalPadding = constraints.maxWidth < 360 ? 16.0 : 24.0;
-    final wideViewport = constraints.maxWidth > constraints.maxHeight;
     return Stack(
       fit: StackFit.expand,
       children: [
-        Positioned.fill(
-          child: FerrisWheelBackground(
-            alignment: wideViewport ? Alignment.topCenter : Alignment.center,
-          ),
-        ),
+        const Positioned.fill(child: FerrisWheelBackground()),
         SafeArea(
           child: LayoutBuilder(
             builder: (context, safeConstraints) {

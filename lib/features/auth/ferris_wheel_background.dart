@@ -8,14 +8,48 @@ import 'package:flutter/material.dart';
 /// en la que se ha borrado y se dibuja encima una noria animada en el
 /// mismo sitio. Las cabinas cuelgan siempre derechas y los toldos que hay
 /// delante la siguen tapando.
+///
+/// La ilustración se ve siempre con su altura completa (nunca se cortan
+/// los puestos ni el logo). En pantallas estrechas (móvil) se recortan los
+/// lados; en pantallas más anchas que la imagen, los huecos laterales se
+/// rellenan con un reflejo de los bordes, que continúa árboles y toldos.
 class FerrisWheelBackground extends StatefulWidget {
-  const FerrisWheelBackground({required this.alignment, super.key});
-
-  /// Misma alineación que tendría la imagen con [BoxFit.cover].
-  final Alignment alignment;
+  const FerrisWheelBackground({super.key});
 
   static const asset =
       'assets/images/Festival de Barrio en el parque - sin noria.png';
+
+  /// Tamaño en píxeles de la ilustración.
+  static const imageSize = Size(1671, 941);
+
+  /// Píxeles de la ilustración que se pueden recortar en pantallas anchas
+  /// sin perder nada importante: un poco de cielo por encima del banderín
+  /// del logo y el camino de tierra bajo los puestos.
+  static const _spareTop = 10.0;
+  static const _spareBottom = 60.0;
+
+  /// Dónde se dibuja la ilustración dentro de [viewport], centrada en
+  /// horizontal. Llena la altura; si la pantalla es más ancha, se amplía
+  /// un poco recortando solo cielo y camino, y lo que aún falte a los
+  /// lados lo cubre el reflejo.
+  static Rect imageRectFor(Size viewport) {
+    final cover = math.max(
+      viewport.width / imageSize.width,
+      viewport.height / imageSize.height,
+    );
+    final maxZoom =
+        viewport.height / (imageSize.height - _spareTop - _spareBottom);
+    final scale = math.min(cover, maxZoom);
+    final width = imageSize.width * scale;
+    final height = imageSize.height * scale;
+    final extra = height - viewport.height;
+    return Rect.fromLTWH(
+      (viewport.width - width) / 2,
+      -extra * _spareTop / (_spareTop + _spareBottom),
+      width,
+      height,
+    );
+  }
 
   @override
   State<FerrisWheelBackground> createState() => _FerrisWheelBackgroundState();
@@ -47,32 +81,56 @@ class _FerrisWheelBackgroundState extends State<FerrisWheelBackground>
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Image.asset(
-          FerrisWheelBackground.asset,
-          fit: BoxFit.cover,
-          alignment: widget.alignment,
-        ),
-        RepaintBoundary(
-          child: CustomPaint(
-            painter: _FerrisWheelPainter(_spin, widget.alignment),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final rect = FerrisWheelBackground.imageRectFor(constraints.biggest);
+        Widget picture({bool mirrored = false}) => Transform.flip(
+          flipX: mirrored,
+          child: Image.asset(
+            FerrisWheelBackground.asset,
+            fit: BoxFit.fill,
+            filterQuality: FilterQuality.medium,
           ),
-        ),
-      ],
+        );
+        return ClipRect(
+          child: Stack(
+            children: [
+              // Reflejos a los lados, solo si la pantalla es más ancha
+              // que la ilustración.
+              if (rect.left > 0) ...[
+                Positioned.fromRect(
+                  rect: rect.shift(Offset(-rect.width, 0)),
+                  child: picture(mirrored: true),
+                ),
+                Positioned.fromRect(
+                  rect: rect.shift(Offset(rect.width, 0)),
+                  child: picture(mirrored: true),
+                ),
+              ],
+              Positioned.fromRect(rect: rect, child: picture()),
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: CustomPaint(painter: _FerrisWheelPainter(_spin, rect)),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
 
 class _FerrisWheelPainter extends CustomPainter {
-  _FerrisWheelPainter(this.turn, this.alignment) : super(repaint: turn);
+  _FerrisWheelPainter(this.turn, this.imageRect) : super(repaint: turn);
 
   final Animation<double> turn;
-  final Alignment alignment;
 
-  // Medidas en píxeles de la ilustración original (1671 x 941).
-  static const _imageSize = Size(1671, 941);
+  /// Dónde está la ilustración en pantalla.
+  final Rect imageRect;
+
+  // Medidas en píxeles de la ilustración original.
+  static const _imageSize = FerrisWheelBackground.imageSize;
   static const _hub = Offset(1300, 578);
   static const _radius = 102.0;
   static const _cabins = 12;
@@ -108,21 +166,10 @@ class _FerrisWheelPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Reproduce el encuadre de BoxFit.cover para caer encima de la imagen.
-    final scale = math.max(
-      size.width / _imageSize.width,
-      size.height / _imageSize.height,
-    );
-    final extra = Offset(
-      size.width - _imageSize.width * scale,
-      size.height - _imageSize.height * scale,
-    );
+    // Mismo encuadre que la ilustración, para caer justo encima.
     canvas.save();
-    canvas.translate(
-      extra.dx * (alignment.x + 1) / 2,
-      extra.dy * (alignment.y + 1) / 2,
-    );
-    canvas.scale(scale);
+    canvas.translate(imageRect.left, imageRect.top);
+    canvas.scale(imageRect.width / _imageSize.width);
     canvas.clipPath(_visible);
 
     final legPaint = Paint()
@@ -188,5 +235,5 @@ class _FerrisWheelPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FerrisWheelPainter old) =>
-      old.alignment != alignment || old.turn != turn;
+      old.imageRect != imageRect || old.turn != turn;
 }
