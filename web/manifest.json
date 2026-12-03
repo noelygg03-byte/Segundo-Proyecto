@@ -1,11 +1,11 @@
 {
-    "name": "festival_de_barrio",
-    "short_name": "festival_de_barrio",
+    "name": "Festival de Barrio",
+    "short_name": "Festival",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0B241B",
+    "theme_color": "#05603A",
+    "description": "Organiza las fiestas de tu barrio: agenda, gastos, archivos y equipo.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
