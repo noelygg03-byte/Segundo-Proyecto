@@ -1,0 +1,266 @@
+import 'dart:ui' show ImageFilter;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../design/tokens.dart';
+
+class FestivalNavItem {
+  const FestivalNavItem({
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+  });
+
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+}
+
+/// Barra de navegación flotante con aspecto de cristal esmerilado.
+///
+/// Un indicador verde se desliza hasta el destino activo; el icono pasa de
+/// contorno a relleno con un pequeño rebote. Con [direction] vertical se usa
+/// como rail lateral en pantallas grandes.
+class FestivalNavBar extends StatelessWidget {
+  const FestivalNavBar({
+    required this.items,
+    required this.selectedIndex,
+    required this.onSelected,
+    this.direction = Axis.horizontal,
+    super.key,
+  });
+
+  final List<FestivalNavItem> items;
+
+  /// Destino activo; null si ninguno lo está.
+  final int? selectedIndex;
+  final ValueChanged<int> onSelected;
+  final Axis direction;
+
+  static const barHeight = 68.0;
+  static const railWidth = 88.0;
+  static const railSlot = 72.0;
+  static const _radius = 28.0;
+  static const _inset = 6.0;
+
+  /// Espacio que la barra ocupa sobre el contenido (barra + margen).
+  static double overlapOf(BuildContext context) =>
+      barHeight + 12 + MediaQuery.paddingOf(context).bottom + 12;
+
+  bool get _horizontal => direction == Axis.horizontal;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(_radius),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.greenDeep.withValues(alpha: 0.16),
+            blurRadius: 28,
+            offset: const Offset(0, 12),
+          ),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 4,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(_radius),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.84),
+              borderRadius: BorderRadius.circular(_radius),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.9)),
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: _horizontal
+                  ? SizedBox(
+                      height: barHeight,
+                      child: LayoutBuilder(
+                        builder: (context, c) =>
+                            _content(c.maxWidth / items.length, reduceMotion),
+                      ),
+                    )
+                  : SizedBox(
+                      width: railWidth,
+                      height: railSlot * items.length + _inset * 2,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: _inset),
+                        child: _content(railSlot, reduceMotion),
+                      ),
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _content(double slot, bool reduceMotion) {
+    final index = selectedIndex;
+    return Stack(
+      children: [
+        if (index != null)
+          AnimatedPositioned(
+            duration: reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 460),
+            // Curva con un leve rebote final, como un muelle.
+            curve: const Cubic(0.3, 1.32, 0.6, 1),
+            left: _horizontal ? slot * index + _inset : _inset,
+            top: _horizontal ? _inset : slot * index + 2,
+            width: _horizontal ? slot - _inset * 2 : railWidth - _inset * 2,
+            height: _horizontal ? barHeight - _inset * 2 : slot - 4,
+            child: const _Indicator(),
+          ),
+        Flex(
+          direction: direction,
+          children: [
+            for (var i = 0; i < items.length; i++)
+              SizedBox(
+                width: _horizontal ? slot : railWidth,
+                height: _horizontal ? barHeight : slot,
+                child: _NavButton(
+                  item: items[i],
+                  selected: i == index,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    onSelected(i);
+                  },
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _Indicator extends StatelessWidget {
+  const _Indicator();
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(22),
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [AppColors.greenLight, AppColors.green],
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: AppColors.green.withValues(alpha: 0.35),
+          blurRadius: 12,
+          offset: const Offset(0, 4),
+        ),
+      ],
+    ),
+    // Banderita amarilla colgando del borde superior.
+    child: const Align(
+      alignment: Alignment.topCenter,
+      child: CustomPaint(size: Size(10, 7), painter: _PennantPainter()),
+    ),
+  );
+}
+
+class _PennantPainter extends CustomPainter {
+  const _PennantPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width / 2, size.height)
+      ..close();
+    canvas.drawPath(path, Paint()..color = AppColors.flagYellow);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PennantPainter oldDelegate) => false;
+}
+
+class _NavButton extends StatelessWidget {
+  const _NavButton({
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final FestivalNavItem item;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? Colors.white : AppColors.inkSoft;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.label,
+      excludeSemantics: true,
+      child: InkResponse(
+        onTap: onTap,
+        containedInkWell: true,
+        highlightShape: BoxShape.rectangle,
+        borderRadius: BorderRadius.circular(22),
+        splashColor: AppColors.mint.withValues(alpha: 0.5),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedScale(
+              scale: selected ? 1.08 : 1,
+              duration: AppMotion.medium,
+              curve: Curves.easeOutBack,
+              child: AnimatedSwitcher(
+                duration: AppMotion.medium,
+                transitionBuilder: (child, animation) => ScaleTransition(
+                  scale: Tween<double>(begin: 0.6, end: 1).animate(
+                    CurvedAnimation(
+                      parent: animation,
+                      curve: Curves.easeOutBack,
+                    ),
+                  ),
+                  child: FadeTransition(opacity: animation, child: child),
+                ),
+                child: Icon(
+                  selected ? item.activeIcon : item.icon,
+                  key: ValueKey(selected),
+                  size: 24,
+                  color: color,
+                ),
+              ),
+            ),
+            const SizedBox(height: 3),
+            AnimatedDefaultTextStyle(
+              duration: AppMotion.medium,
+              style: TextStyle(
+                fontFamily: DefaultTextStyle.of(context).style.fontFamily,
+                fontSize: 11.5,
+                height: 1.1,
+                letterSpacing: 0.1,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                color: color,
+              ),
+              child: Text(
+                item.label,
+                maxLines: 1,
+                overflow: TextOverflow.fade,
+                softWrap: false,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

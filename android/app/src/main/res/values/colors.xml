@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mismo crema que la splash de Flutter, para evitar el destello blanco. -->
+    <color name="splash_cream">#FFFFFCF4</color>
+</resources>

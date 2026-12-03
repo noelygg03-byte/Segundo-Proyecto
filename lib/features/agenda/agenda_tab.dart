@@ -1,0 +1,815 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../shared/design/tokens.dart';
+import '../../shared/format.dart';
+import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/skeleton.dart';
+import '../editions/edition_countdown.dart';
+import '../../shared/widgets/staggered_entrance.dart';
+import '../../shared/widgets/festival_dialog.dart';
+import '../../shared/widgets/workspace_insets.dart';
+import 'agenda_permissions.dart';
+import 'agenda_repository.dart';
+
+const agendaCategoryLabels = {
+  'official_event': 'Acto oficial',
+  'music': 'Música',
+  'performance': 'Actuación',
+  'equestrian': 'Ecuestre',
+  'stalls': 'Casetas / puestos',
+  'gastronomy': 'Gastronomía',
+  'attractions': 'Atracciones',
+  'special_day': 'Jornada especial',
+  'workshop': 'Taller',
+  'sound_check': 'Prueba de sonido',
+  'setup': 'Montaje',
+  'teardown': 'Desmontaje',
+  'meeting': 'Reunión',
+  'other': 'Otra',
+};
+
+const _categoryEmojis = {
+  'official_event': '🎤',
+  'music': '🎵',
+  'performance': '🎭',
+  'equestrian': '🐴',
+  'stalls': '🎪',
+  'gastronomy': '🍴',
+  'attractions': '🎠',
+  'special_day': '🎉',
+  'workshop': '🛠️',
+  'sound_check': '🔊',
+  'setup': '🔧',
+  'teardown': '🧹',
+  'meeting': '👥',
+  'other': '📌',
+};
+
+const _categoryColors = {
+  'official_event': Color(0xFFFFF0BE),
+  'music': Color(0xFFDDEEFF),
+  'performance': Color(0xFFFFE1D2),
+  'equestrian': Color(0xFFEADCC8),
+  'stalls': Color(0xFFFFEBCF),
+  'gastronomy': Color(0xFFFFE1D2),
+  'attractions': Color(0xFFFFE4EF),
+  'special_day': Color(0xFFEAE1FF),
+  'workshop': Color(0xFFFFF0BE),
+  'sound_check': Color(0xFFDDF5E0),
+  'setup': Color(0xFFE4E2FF),
+  'teardown': Color(0xFFDDF2F5),
+  'meeting': Color(0xFFFFE4EF),
+  'other': Color(0xFFFFEBCF),
+};
+
+class AgendaTab extends StatefulWidget {
+  const AgendaTab({
+    required this.edition,
+    required this.role,
+    this.initialRows,
+    this.selectedCategory,
+    super.key,
+  });
+  final Map<String, dynamic> edition;
+  final String role;
+  final List<Map<String, dynamic>>? initialRows;
+  final String? selectedCategory;
+  @override
+  State<AgendaTab> createState() => _AgendaTabState();
+}
+
+class _AgendaTabState extends State<AgendaTab> with WidgetsBindingObserver {
+  late final db = Supabase.instance.client;
+  late final repo = AgendaRepository(db);
+  final ScrollController _dateScrollController = ScrollController();
+  final Map<int, GlobalKey> _dateItemKeys = {};
+  late final String id = widget.edition['id'] as String;
+  RealtimeChannel? channel;
+  List<Map<String, dynamic>> rows = [];
+  bool loading = true;
+  String? error;
+  late DateTime selectedDate;
+  String get category => widget.selectedCategory ?? 'all';
+  bool get canEdit => AgendaPermissions.canEditActivities(
+    role: widget.role,
+    archived: widget.edition['archived_at'] != null,
+  );
+  bool canManage(Map<String, dynamic> activity) =>
+      AgendaPermissions.canManageActivity(
+        role: widget.role,
+        archived: widget.edition['archived_at'] != null,
+        creatorId: activity['created_by'],
+        currentUserId: db.auth.currentUser?.id,
+      );
+  DateTime get editionStart =>
+      DateTime.parse(widget.edition['start_date'] as String);
+  DateTime get editionEnd =>
+      DateTime.parse(widget.edition['end_date'] as String);
+  int get editionDayCount {
+    final start = editionStart;
+    final end = editionEnd;
+    return DateTime.utc(
+          end.year,
+          end.month,
+          end.day,
+        ).difference(DateTime.utc(start.year, start.month, start.day)).inDays +
+        1;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    selectedDate = DateUtils.dateOnly(editionStart);
+    WidgetsBinding.instance.addObserver(this);
+    final initial = widget.initialRows;
+    if (initial != null) {
+      rows = initial;
+      loading = false;
+      return;
+    }
+    load();
+    channel = db
+        .channel('agenda-$id')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'activities',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'edition_id',
+            value: id,
+          ),
+          callback: (_) => load(),
+        )
+        .subscribe((status, _) {
+          if (status == RealtimeSubscribeStatus.channelError ||
+              status == RealtimeSubscribeStatus.timedOut) {
+            load();
+          }
+        });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    final current = channel;
+    if (current != null) db.removeChannel(current);
+    _dateScrollController.dispose();
+    super.dispose();
+  }
+
+  void _shiftSelectedDate(int days) {
+    final nextDate = DateUtils.dateOnly(selectedDate.add(Duration(days: days)));
+    if (nextDate.isBefore(editionStart) || nextDate.isAfter(editionEnd)) return;
+
+    setState(() => selectedDate = nextDate);
+    final index = nextDate.difference(DateUtils.dateOnly(editionStart)).inDays;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final controller = _dateScrollController;
+      if (!controller.hasClients) return;
+      final dateContext = _dateItemKeys[index]?.currentContext;
+      if (dateContext != null) {
+        Scrollable.ensureVisible(
+          dateContext,
+          alignment: .5,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+        );
+        return;
+      }
+
+      final position = controller.position;
+      final targetOffset = (index * 116.0 + 53 - position.viewportDimension / 2)
+          .clamp(0.0, position.maxScrollExtent)
+          .toDouble();
+      controller.animateTo(
+        targetOffset,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  Future<void> load() async {
+    if (widget.initialRows != null) return;
+    try {
+      final result = await repo.list(id);
+      if (mounted) {
+        setState(() {
+          rows = result;
+          loading = false;
+          error = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          loading = false;
+          error = e.toString();
+        });
+      }
+    }
+  }
+
+  Future<void> edit([Map<String, dynamic>? item]) async {
+    final form = GlobalKey<FormState>();
+    final title = TextEditingController(text: item?['title'] as String? ?? '');
+    final location = TextEditingController(
+      text: item?['location'] as String? ?? '',
+    );
+    final notes = TextEditingController(text: item?['notes'] as String? ?? '');
+    var day =
+        DateTime.tryParse(item?['activity_date'] as String? ?? '') ??
+        editionStart;
+    var start = _parseTime(item?['start_time'] as String? ?? '16:00');
+    TimeOfDay? end = item?['end_time'] == null
+        ? null
+        : _parseTime(item!['end_time'] as String);
+    var selectedCategory = item?['category'] as String? ?? 'sound_check';
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, update) => FestivalDialog(
+          icon: Icons.event_note_rounded,
+          title: Text(item == null ? 'Nueva actividad' : 'Editar actividad'),
+          content: SizedBox(
+            width: 440,
+            child: Form(
+              key: form,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextFormField(
+                      controller: title,
+                      decoration: const InputDecoration(labelText: 'Título'),
+                      validator: (v) => v == null || v.trim().isEmpty
+                          ? 'Indica un título.'
+                          : null,
+                    ),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedCategory,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Categoría'),
+                      items: agendaCategoryLabels.entries
+                          .map(
+                            (e) => DropdownMenuItem(
+                              value: e.key,
+                              child: Text(e.value),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) => update(() => selectedCategory = v!),
+                    ),
+                    TextButton.icon(
+                      icon: const Icon(Icons.calendar_today),
+                      label: Text(dateFormat.format(day)),
+                      onPressed: () async {
+                        final value = await showDatePicker(
+                          context: dialogContext,
+                          initialDate: day,
+                          firstDate: editionStart,
+                          lastDate: editionEnd,
+                        );
+                        if (value != null) update(() => day = value);
+                      },
+                    ),
+                    TextButton.icon(
+                      icon: const Icon(Icons.schedule),
+                      label: Text('Inicio ${start.format(dialogContext)}'),
+                      onPressed: () async {
+                        final value = await showTimePicker(
+                          context: dialogContext,
+                          initialTime: start,
+                        );
+                        if (value != null) update(() => start = value);
+                      },
+                    ),
+                    TextButton.icon(
+                      icon: const Icon(Icons.schedule_outlined),
+                      label: Text(
+                        end == null
+                            ? 'Sin hora de fin'
+                            : 'Fin ${end!.format(dialogContext)}',
+                      ),
+                      onPressed: () async {
+                        final value = await showTimePicker(
+                          context: dialogContext,
+                          initialTime: end ?? start,
+                        );
+                        if (value != null) update(() => end = value);
+                      },
+                    ),
+                    TextField(
+                      controller: location,
+                      decoration: const InputDecoration(labelText: 'Ubicación'),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: notes,
+                      decoration: const InputDecoration(labelText: 'Notas'),
+                      maxLines: 2,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final validEnd =
+                    end == null || _minutes(end!) > _minutes(start);
+                if (form.currentState!.validate() && validEnd) {
+                  Navigator.pop(dialogContext, true);
+                } else if (!validEnd) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'La hora de fin debe ser posterior a la de inicio.',
+                      ),
+                    ),
+                  );
+                }
+              },
+              child: const Text('Guardar'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await repo.save({
+        'edition_id': id,
+        'title': title.text.trim(),
+        'activity_date': day.toIso8601String().substring(0, 10),
+        'start_time': _time(start),
+        'end_time': end == null ? null : _time(end!),
+        'category': selectedCategory,
+        'location': location.text.trim().isEmpty ? null : location.text.trim(),
+        'notes': notes.text.trim().isEmpty ? null : notes.text.trim(),
+      }, id: item?['id']);
+      await load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    }
+  }
+
+  String _time(TimeOfDay value) =>
+      '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}:00';
+  TimeOfDay _parseTime(String value) => TimeOfDay(
+    hour: int.tryParse(value.substring(0, 2)) ?? 16,
+    minute: int.tryParse(value.substring(3, 5)) ?? 0,
+  );
+  int _minutes(TimeOfDay value) => value.hour * 60 + value.minute;
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = category == 'all'
+        ? rows
+        : rows.where((a) => a['category'] == category).toList();
+    final visibleActivities =
+        filtered
+            .where(
+              (activity) => DateUtils.isSameDay(
+                DateTime.parse(activity['activity_date'] as String),
+                selectedDate,
+              ),
+            )
+            .toList()
+          ..sort(
+            (first, second) => (first['start_time'] as String).compareTo(
+              second['start_time'] as String,
+            ),
+          );
+    // El fondo (noche de feria) lo pone el espacio de la edición.
+    return Stack(
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final horizontalPadding = constraints.maxWidth >= 900 ? 32.0 : 16.0;
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 900),
+                child: CustomScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  slivers: [
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                        horizontalPadding,
+                        16 + WorkspaceInsets.topOf(context),
+                        horizontalPadding,
+                        28,
+                      ),
+                      sliver: SliverList(
+                        delegate: SliverChildListDelegate([
+                          // Dentro de la edición: cuenta atrás hasta la feria.
+                          if (WorkspaceInsets.hasHeader(context)) ...[
+                            EditionCountdownCard(edition: widget.edition),
+                            const SizedBox(height: 18),
+                          ],
+                          _buildDateSelector(),
+                          const SizedBox(height: 20),
+                          if (loading)
+                            const SkeletonList(count: 3)
+                          else if (error != null)
+                            EmptyState(
+                              icon: Icons.cloud_off_rounded,
+                              title: 'No se pudo cargar la agenda.',
+                              message: '$error',
+                              problem: true,
+                            )
+                          else if (visibleActivities.isEmpty)
+                            EmptyState(
+                              icon: Icons.event_available_rounded,
+                              title:
+                                  'No hay actividades para este día y filtro.',
+                              message: canEdit
+                                  ? 'Añade la primera con el botón de abajo.'
+                                  : 'Prueba con otro día del programa.',
+                            ),
+                        ]),
+                      ),
+                    ),
+                    if (!loading &&
+                        error == null &&
+                        visibleActivities.isNotEmpty)
+                      SliverPadding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: horizontalPadding,
+                        ),
+                        sliver: SliverList(
+                          delegate: SliverChildBuilderDelegate(
+                            // La clave por actividad hace que la cascada se
+                            // repita al cambiar de día.
+                            (context, index) => StaggeredEntrance(
+                              key: ValueKey(
+                                visibleActivities[index]['id'] ?? index,
+                              ),
+                              index: index,
+                              child: _buildTimelineItem(
+                                visibleActivities[index],
+                                isLast: index == visibleActivities.length - 1,
+                              ),
+                            ),
+                            childCount: visibleActivities.length,
+                          ),
+                        ),
+                      ),
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          horizontalPadding,
+                          20,
+                          horizontalPadding,
+                          36 + WorkspaceInsets.bottomOf(context),
+                        ),
+                        child: canEdit
+                            ? Center(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 360,
+                                  ),
+                                  child: SizedBox(
+                                    width: double.infinity,
+                                    height: 50,
+                                    child: FilledButton.icon(
+                                      onPressed: () => edit(),
+                                      icon: const Icon(Icons.add_rounded),
+                                      label: const Text(
+                                        'Añadir actividad',
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: const Color(
+                                          0xFF388A4A,
+                                        ),
+                                        foregroundColor: Colors.white,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            18,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDateSelector() => SizedBox(
+    height: 84,
+    child: Row(
+      children: [
+        IconButton(
+          tooltip: 'Día anterior',
+          onPressed: DateUtils.isSameDay(selectedDate, editionStart)
+              ? null
+              : () => _shiftSelectedDate(-1),
+          color: AppColors.onNight,
+          disabledColor: AppColors.onNightSoft.withValues(alpha: 0.3),
+          icon: const Icon(Icons.chevron_left_rounded),
+        ),
+        Expanded(
+          child: ListView.separated(
+            controller: _dateScrollController,
+            scrollDirection: Axis.horizontal,
+            itemCount: editionDayCount,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (context, index) {
+              final day = DateUtils.dateOnly(
+                editionStart.add(Duration(days: index)),
+              );
+              final selected = DateUtils.isSameDay(day, selectedDate);
+              final dateKey = _dateItemKeys.putIfAbsent(index, GlobalKey.new);
+              return Semantics(
+                button: true,
+                selected: selected,
+                label: _fullDateLabel(day),
+                child: Material(
+                  key: dateKey,
+                  color: selected ? const Color(0xFF388A4A) : Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () => setState(() => selectedDate = day),
+                    child: Container(
+                      width: 106,
+                      height: 84,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: selected
+                              ? const Color(0xFF388A4A)
+                              : const Color(0xFFE7E0D2),
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            _weekdayLabel(day),
+                            style: TextStyle(
+                              color: selected
+                                  ? Colors.white
+                                  : const Color(0xFF62665C),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            '${day.day} ${_monthLabel(day)}',
+                            style: TextStyle(
+                              color: selected
+                                  ? Colors.white
+                                  : const Color(0xFF30352D),
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        IconButton(
+          tooltip: 'Día siguiente',
+          onPressed: DateUtils.isSameDay(selectedDate, editionEnd)
+              ? null
+              : () => _shiftSelectedDate(1),
+          color: AppColors.onNight,
+          disabledColor: AppColors.onNightSoft.withValues(alpha: 0.3),
+          icon: const Icon(Icons.chevron_right_rounded),
+        ),
+      ],
+    ),
+  );
+
+  Widget _buildTimelineItem(
+    Map<String, dynamic> activity, {
+    required bool isLast,
+  }) {
+    final time = (activity['start_time'] as String).substring(0, 5);
+    final categoryKey = activity['category'] as String? ?? 'other';
+    final location = activity['location'] as String?;
+    final endTime = activity['end_time'] as String?;
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 58,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 18),
+              child: Text(
+                time,
+                style: const TextStyle(
+                  color: AppColors.mustard,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 24,
+            child: Column(
+              children: [
+                const SizedBox(height: 18),
+                Container(
+                  width: 13,
+                  height: 13,
+                  decoration: BoxDecoration(
+                    color: AppColors.mustard,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.mustard.withValues(alpha: 0.55),
+                        blurRadius: 8,
+                        spreadRadius: 1,
+                      ),
+                    ],
+                  ),
+                ),
+                if (!isLast)
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      margin: const EdgeInsets.only(top: 3),
+                      color: AppColors.onNightSoft.withValues(alpha: 0.35),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Card(
+                margin: EdgeInsets.zero,
+                elevation: 1,
+                shadowColor: const Color(0x1A352B18),
+                color: const Color(0xFDFEFCF6),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                  side: const BorderSide(color: Color(0xFFECE5D8)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(13, 14, 8, 14),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color:
+                              _categoryColors[categoryKey] ??
+                              _categoryColors['other'],
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Text(
+                          _categoryEmojis[categoryKey] ?? '🎉',
+                          style: const TextStyle(fontSize: 23),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              activity['title'] as String,
+                              style: const TextStyle(
+                                color: Color(0xFF292D27),
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              location?.isNotEmpty == true
+                                  ? '📍 $location'
+                                  : agendaCategoryLabels[categoryKey] ??
+                                        'Actividad',
+                              style: const TextStyle(
+                                color: Color(0xFF73766D),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            if (endTime != null) ...[
+                              const SizedBox(height: 3),
+                              Text(
+                                'Hasta ${endTime.substring(0, 5)}',
+                                style: const TextStyle(
+                                  color: Color(0xFF85877F),
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      if (canManage(activity))
+                        PopupMenuButton<String>(
+                          tooltip: 'Opciones de actividad',
+                          onSelected: (value) async {
+                            if (value == 'edit') {
+                              await edit(activity);
+                            } else {
+                              try {
+                                await repo.delete(activity['id'] as String);
+                                await load();
+                              } catch (e) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text(e.toString())),
+                                  );
+                                }
+                              }
+                            }
+                          },
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(value: 'edit', child: Text('Editar')),
+                            PopupMenuItem(
+                              value: 'delete',
+                              child: Text('Eliminar'),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _weekdayLabel(DateTime day) =>
+      const ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'][day.weekday - 1];
+
+  String _monthLabel(DateTime day) => const [
+    'ene',
+    'feb',
+    'mar',
+    'abr',
+    'may',
+    'jun',
+    'jul',
+    'ago',
+    'sep',
+    'oct',
+    'nov',
+    'dic',
+  ][day.month - 1];
+
+  String _fullDateLabel(DateTime day) =>
+      '${_weekdayLabel(day)}, ${day.day} ${_monthLabel(day)}';
+}

@@ -1,0 +1,732 @@
+import 'dart:math';
+
+import 'package:flutter/services.dart';
+
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../shared/widgets/skeleton.dart';
+import '../../shared/widgets/staggered_entrance.dart';
+import '../../shared/design/tokens.dart';
+import '../../shared/widgets/festival_dialog.dart';
+import '../../shared/widgets/workspace_insets.dart';
+
+class TeamTab extends StatefulWidget {
+  const TeamTab({required this.edition, required this.role, super.key});
+  final Map<String, dynamic> edition;
+  final String role;
+  @override
+  State<TeamTab> createState() => _TeamTabState();
+}
+
+class InvitationCreatedPage extends StatelessWidget {
+  const InvitationCreatedPage({
+    required this.email,
+    required this.role,
+    required this.token,
+    super.key,
+  });
+
+  final String email;
+  final String role;
+  final String token;
+
+  String get roleLabel => role == 'editor' ? 'Editor' : 'Lector';
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Invitación creada')),
+    body: Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Icon(Icons.mark_email_read_outlined, size: 56),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Comparte estos datos con la persona invitada',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 24),
+                  _InvitationDetail(label: 'Correo electrónico', value: email),
+                  const SizedBox(height: 12),
+                  _InvitationDetail(label: 'Permiso', value: roleLabel),
+                  Text(
+                    role == 'editor'
+                        ? 'Puede consultar y colaborar en la edición.'
+                        : 'Puede consultar la edición, pero no modificarla.',
+                  ),
+                  const SizedBox(height: 24),
+                  const Text(
+                    'Código de invitación',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  SelectableText(
+                    token,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      letterSpacing: 2,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Este código caduca en 7 días. La persona invitada debe introducirlo desde «Mis ediciones».',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 24),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: token));
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Código copiado')),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.copy),
+                    label: const Text('Copiar código'),
+                  ),
+                  const SizedBox(height: 8),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Volver al equipo'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _InvitationDetail extends StatelessWidget {
+  const _InvitationDetail({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+      Text(value),
+    ],
+  );
+}
+
+class _TeamTabState extends State<TeamTab> {
+  late final db = Supabase.instance.client;
+  late final String id = widget.edition['id'];
+  List<Map<String, dynamic>> members = [], invites = [];
+  bool loading = true;
+  bool actionBusy = false;
+  bool get owner =>
+      widget.role == 'owner' && widget.edition['archived_at'] == null;
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    if (mounted) setState(() => loading = true);
+    try {
+      final m = await db
+          .from('edition_members')
+          .select('user_id,role')
+          .eq('edition_id', id);
+      final ids = m.map((row) => row['user_id'] as String).toList();
+      final profiles = ids.isEmpty
+          ? <Map<String, dynamic>>[]
+          : List<Map<String, dynamic>>.from(
+              await db
+                  .from('profiles')
+                  .select('id,display_name')
+                  .inFilter('id', ids),
+            );
+      final names = {
+        for (final profile in profiles) profile['id']: profile['display_name'],
+      };
+      List<Map<String, dynamic>> i = [];
+      // RLS intentionally exposes invitation details only to the owner.
+      // Members still need the member list even when this query is forbidden.
+      if (widget.role == 'owner') {
+        final invitationRows = await db
+            .from('edition_invitations')
+            .select()
+            .eq('edition_id', id)
+            .order('created_at', ascending: false);
+        i = List<Map<String, dynamic>>.from(invitationRows);
+      }
+      if (mounted) {
+        setState(() {
+          members = List<Map<String, dynamic>>.from(m)
+              .map(
+                (member) => {
+                  ...member,
+                  'display_name': names[member['user_id']],
+                },
+              )
+              .toList();
+          invites = i;
+          loading = false;
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => loading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo cargar el equipo: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> invite() async {
+    final form = GlobalKey<FormState>();
+    final email = TextEditingController();
+    var role = 'editor';
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, update) => FestivalDialog(
+          icon: Icons.person_add_alt_1_rounded,
+          title: const Text('Invitar a una persona'),
+          content: Form(
+            key: form,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: email,
+                  decoration: const InputDecoration(
+                    labelText: 'Correo electrónico',
+                  ),
+                  validator: (v) => v == null || !v.contains('@')
+                      ? 'Escribe un correo válido.'
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: role,
+                  decoration: const InputDecoration(labelText: 'Permiso'),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'editor',
+                      child: Text('Editor · puede colaborar'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'reader',
+                      child: Text('Lector · solo consulta'),
+                    ),
+                  ],
+                  onChanged: (v) => update(() => role = v!),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (form.currentState!.validate()) {
+                  Navigator.pop(dialogContext, true);
+                }
+              },
+              child: const Text('Crear invitación'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (accepted != true) return;
+    if (actionBusy) return;
+    setState(() => actionBusy = true);
+    final random = Random.secure();
+    final token = List.generate(
+      32,
+      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
+    try {
+      await db.rpc(
+        'create_edition_invitation',
+        params: {
+          'p_edition_id': id,
+          'p_email': email.text.trim(),
+          'p_role': role,
+          'p_token': token,
+        },
+      );
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => InvitationCreatedPage(
+            email: email.text.trim(),
+            role: role,
+            token: token,
+          ),
+        ),
+      );
+      /* await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Invitación creada'),
+          content: SelectableText(
+            'Comparte este código (válido 7 días):\n\n$token',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Listo'),
+            ),
+          ],
+        ),
+      ); */
+      await load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$e')));
+      }
+    } finally {
+      if (mounted) setState(() => actionBusy = false);
+    }
+  }
+
+  Future<void> deleteRevokedInvitation(Map<String, dynamic> invitation) async {
+    if (actionBusy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => FestivalDialog(
+        icon: Icons.person_remove_outlined,
+        danger: true,
+        title: const Text('Borrar invitación'),
+        content: Text(
+          '¿Quieres borrar la invitación de ${invitation['email']}? Esta acción no se puede deshacer.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Borrar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => actionBusy = true);
+    try {
+      await db.rpc(
+        'delete_revoked_edition_invitation',
+        params: {'p_invitation_id': invitation['id']},
+      );
+      await load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$e')));
+      }
+    } finally {
+      if (mounted) setState(() => actionBusy = false);
+    }
+  }
+
+  Widget _memberCard(Map<String, dynamic> member) {
+    final memberRole = member['role'] as String? ?? 'reader';
+    final isOwner = memberRole == 'owner';
+    final isEditor = memberRole == 'editor';
+    final name = (member['display_name'] as String?)?.trim();
+    final displayName = name == null || name.isEmpty ? 'Miembro' : name;
+    final roleLabel = isOwner
+        ? 'Propietario'
+        : isEditor
+        ? 'Editor'
+        : 'Lector';
+    final roleColor = isOwner
+        ? const Color(0xFF2F8051)
+        : isEditor
+        ? const Color(0xFF8A6A13)
+        : const Color(0xFF6451A6);
+    final roleBackground = isOwner
+        ? const Color(0xFFE7F2DF)
+        : isEditor
+        ? const Color(0xFFFFF1CC)
+        : const Color(0xFFEDE5FA);
+    final roleIcon = isOwner
+        ? Icons.workspace_premium_rounded
+        : isEditor
+        ? Icons.edit_rounded
+        : Icons.visibility_rounded;
+    final initial = String.fromCharCode(displayName.runes.first).toUpperCase();
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      color: const Color(0xFFFFFEFA),
+      elevation: 1,
+      shadowColor: Colors.black.withValues(alpha: .06),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 23,
+              backgroundColor: roleBackground,
+              child: Text(
+                initial,
+                style: TextStyle(
+                  color: roleColor,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xFF27362B),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Icon(roleIcon, size: 15, color: roleColor),
+                      const SizedBox(width: 5),
+                      Text(
+                        roleLabel,
+                        style: const TextStyle(
+                          color: Color(0xFF737B70),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+              decoration: BoxDecoration(
+                color: roleBackground,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                roleLabel,
+                style: TextStyle(
+                  color: roleColor,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            if (owner && member['role'] != 'owner')
+              SizedBox(
+                width: 40,
+                height: 40,
+                child: PopupMenuButton<String>(
+                  tooltip: 'Cambiar permiso',
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(
+                    Icons.more_vert_rounded,
+                    color: Color(0xFF667268),
+                  ),
+                  onSelected: (value) async {
+                    if (actionBusy) return;
+                    setState(() => actionBusy = true);
+                    try {
+                      await db.rpc(
+                        'change_edition_member_role',
+                        params: {
+                          'p_edition_id': id,
+                          'p_user_id': member['user_id'],
+                          'p_role': value,
+                        },
+                      );
+                      await load();
+                    } catch (error) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context)
+                            .showSnackBar(SnackBar(content: Text('$error')));
+                      }
+                    } finally {
+                      if (mounted) setState(() => actionBusy = false);
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(
+                      value: 'editor',
+                      child: Text('Cambiar a editor'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'reader',
+                      child: Text('Cambiar a lector'),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final horizontalPadding = constraints.maxWidth >= 900 ? 28.0 : 16.0;
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 980),
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              horizontalPadding,
+              18 + WorkspaceInsets.topOf(context),
+              horizontalPadding,
+              28 + WorkspaceInsets.bottomOf(context),
+            ),
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE7F2DF),
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    child: const Icon(
+                      Icons.groups_rounded,
+                      color: Color(0xFF2F8051),
+                      size: 27,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Equipo',
+                          style: TextStyle(
+                            color: AppColors.onNight,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          'Gestiona los miembros de esta edición y sus permisos.',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: AppColors.onNightSoft,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (owner) ...[
+                    const SizedBox(width: 8),
+                    FilledButton.icon(
+                      onPressed: actionBusy ? null : invite,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF2F8051),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 13,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      icon: const Icon(
+                        Icons.person_add_alt_1_rounded,
+                        size: 19,
+                      ),
+                      label: const Text(
+                        'Invitar',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 18),
+              if (loading)
+                const SkeletonList(count: 3)
+              else
+                ...members.indexed.map(
+                  (entry) => StaggeredEntrance(
+                    index: entry.$1,
+                    child: _memberCard(entry.$2),
+                  ),
+                ),
+              if (!loading && widget.role == 'owner') ...[
+                const SizedBox(height: 8),
+                const Row(
+                  children: [
+                    Icon(
+                      Icons.mail_outline_rounded,
+                      color: AppColors.mustard,
+                      size: 19,
+                    ),
+                    SizedBox(width: 8),
+                    Text(
+                      'Invitaciones',
+                      style: TextStyle(
+                        color: AppColors.onNight,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ...invites.map((invite) {
+                  final expired = DateTime.parse(invite['expires_at'])
+                      .isBefore(DateTime.now());
+                  final status = invite['used_at'] != null
+                      ? 'Utilizada'
+                      : invite['revoked_at'] != null
+                      ? 'Revocada'
+                      : expired
+                      ? 'Caducada'
+                      : 'Pendiente';
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    color: const Color(0xFFFFFEFA),
+                    elevation: 1,
+                    shadowColor: Colors.black.withValues(alpha: .06),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(17),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEAF1E6),
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                            child: const Icon(
+                              Icons.mail_outline_rounded,
+                              color: Color(0xFF587A60),
+                            ),
+                          ),
+                          const SizedBox(width: 11),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  invite['email'],
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Color(0xFF27362B),
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  '$status · ${invite['role']}',
+                                  style: const TextStyle(
+                                    color: Color(0xFF737B70),
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (owner && invite['used_at'] == null)
+                            invite['revoked_at'] == null
+                                ? IconButton(
+                                    tooltip: 'Revocar',
+                                    icon: const Icon(Icons.block_outlined),
+                                    onPressed: actionBusy
+                                        ? null
+                                        : () async {
+                                            if (actionBusy) return;
+                                            setState(() => actionBusy = true);
+                                            try {
+                                              await db.rpc(
+                                                'revoke_edition_invitation',
+                                                params: {
+                                                  'p_invitation_id':
+                                                      invite['id'],
+                                                },
+                                              );
+                                              await load();
+                                            } catch (error) {
+                                              if (mounted) {
+                                                // Contexto de la pantalla.
+                                                ScaffoldMessenger.of(
+                                                  this.context,
+                                                ).showSnackBar(
+                                                  SnackBar(
+                                                    content: Text('$error'),
+                                                  ),
+                                                );
+                                              }
+                                            } finally {
+                                              if (mounted) {
+                                                setState(
+                                                  () => actionBusy = false,
+                                                );
+                                              }
+                                            }
+                                          },
+                                  )
+                                : IconButton(
+                                    tooltip: 'Borrar invitación revocada',
+                                    icon: const Icon(Icons.delete_outline),
+                                    onPressed: actionBusy
+                                        ? null
+                                        : () => deleteRevokedInvitation(invite),
+                                  ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}

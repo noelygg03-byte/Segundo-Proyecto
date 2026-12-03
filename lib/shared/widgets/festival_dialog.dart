@@ -1,0 +1,161 @@
+import 'package:flutter/material.dart';
+
+import '../design/tokens.dart';
+import 'bunting.dart';
+
+/// Diálogo con la estética de la app: cabecera verde con banderines e
+/// icono, cuerpo blanco y botones abajo a la derecha.
+///
+/// Se usa como un [AlertDialog] (mismos [title], [content] y [actions]),
+/// así que cambiarlo no toca la lógica de cada formulario. Con [danger] la
+/// cabecera pasa a rojo, para confirmaciones de borrado.
+class FestivalDialog extends StatelessWidget {
+  const FestivalDialog({
+    required this.title,
+    required this.icon,
+    this.content,
+    this.actions = const [],
+    this.danger = false,
+    super.key,
+  });
+
+  final Widget title;
+  final IconData icon;
+  final Widget? content;
+  final List<Widget> actions;
+  final bool danger;
+
+  static const _dangerColors = [Color(0xFF8E1B1B), Color(0xFFC0392B)];
+  static const _greenColors = [AppColors.greenDeep, AppColors.green];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Dialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      clipBehavior: Clip.antiAlias,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _header(),
+            if (content != null)
+              Flexible(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 22, 24, 8),
+                  child: DefaultTextStyle.merge(
+                    style: const TextStyle(
+                      color: AppColors.ink,
+                      fontSize: 15,
+                      height: 1.4,
+                    ),
+                    // Los botones de fecha y hora de los formularios se
+                    // ven como un campo más, no como un enlace suelto.
+                    child: Theme(
+                      data: theme.copyWith(
+                        textButtonTheme: TextButtonThemeData(
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.greenDeep,
+                            backgroundColor: AppColors.field,
+                            minimumSize: const Size(48, 52),
+                            alignment: Alignment.centerLeft,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              side: const BorderSide(
+                                color: AppColors.fieldBorder,
+                              ),
+                            ),
+                            textStyle: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                      child: content!,
+                    ),
+                  ),
+                ),
+              ),
+            if (actions.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 20, 20),
+                child: OverflowBar(
+                  alignment: MainAxisAlignment.end,
+                  spacing: 10,
+                  overflowSpacing: 8,
+                  overflowAlignment: OverflowBarAlignment.end,
+                  children: actions,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _header() => DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: danger ? _dangerColors : _greenColors,
+      ),
+    ),
+    child: Stack(
+      children: [
+        const Positioned(
+          top: -4,
+          left: 0,
+          right: 0,
+          child: IgnorePointer(
+            child: AnimatedBunting(
+              flagCount: 11,
+              height: 18,
+              sag: 0.4,
+              opacity: 0.9,
+              swayCycles: 1,
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(22, 30, 22, 18),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.18),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Icon(icon, color: Colors.white, size: 22),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: DefaultTextStyle.merge(
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    height: 1.15,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -0.2,
+                  ),
+                  child: title,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
