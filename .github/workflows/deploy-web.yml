@@ -1,6 +1,6 @@
 # Compila la versión web de Flutter y la publica en GitHub Pages
 # cada vez que se sube un cambio a la rama main.
-# Mientras no haya dominio propio se sirve en /Segundo-Proyecto/.
+# Mientras no haya dominio propio se sirve en /festival-de-barrio/.
 # Con dominio propio, crea la variable de repositorio BASE_HREF = /
 name: Publicar web
 
@@ -34,7 +34,7 @@ jobs:
       - name: Compilar web
         run: >
           flutter build web --release
-          --base-href ${{ vars.BASE_HREF || '/Segundo-Proyecto/' }}
+          --base-href ${{ vars.BASE_HREF || '/festival-de-barrio/' }}
           --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }}
           --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
 
