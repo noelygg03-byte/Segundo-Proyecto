@@ -17,6 +17,12 @@ class AuthPage extends StatefulWidget {
 
 class _AuthPageState extends State<AuthPage>
     with SingleTickerProviderStateMixin {
+  /// Móvil en vertical: formulario más compacto (lo decide el layout).
+  bool _phone = false;
+
+  /// Móvil en vertical y bajo (p. ej. con la barra del navegador).
+  bool _shortPhone = false;
+
   /// Solo decorativo: hace caer la guirnalda de banderitas al entrar.
   late final AnimationController _garland = AnimationController(
     vsync: this,
@@ -184,6 +190,14 @@ class _AuthPageState extends State<AuthPage>
 
   Widget _buildFullscreenLayout(BoxConstraints constraints, bool recovery) {
     final compact = constraints.maxWidth < 600;
+    // Móvil en vertical: la tarjeta se compacta para que debajo quede
+    // sitio para los puestos y la noria del fondo.
+    final phone =
+        compact &&
+        constraints.maxWidth / constraints.maxHeight <
+            FerrisWheelBackground.portraitAspect;
+    _phone = phone;
+    _shortPhone = phone && constraints.maxHeight < 760;
     final horizontalPadding = constraints.maxWidth < 360 ? 16.0 : 24.0;
     return Stack(
       fit: StackFit.expand,
@@ -197,13 +211,18 @@ class _AuthPageState extends State<AuthPage>
                   horizontalPadding,
                   0,
                   horizontalPadding,
-                  16,
+                  phone ? 8 : 16,
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SizedBox(height: safeConstraints.maxHeight * 0.34),
+                    // Justo debajo del logo de la ilustración (que acaba
+                    // al 27 % de la altura).
+                    SizedBox(
+                      height:
+                          safeConstraints.maxHeight * (phone ? 0.285 : 0.34),
+                    ),
                     Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 460),
@@ -253,7 +272,7 @@ class _AuthPageState extends State<AuthPage>
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: const Color(0xFF10251D),
-                      fontSize: compact ? 25 : 28,
+                      fontSize: _phone ? 22 : (compact ? 25 : 28),
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -267,21 +286,26 @@ class _AuthPageState extends State<AuthPage>
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: const Color(0xFF101820),
-                fontSize: compact ? 25 : 28,
+                fontSize: _phone ? 22 : (compact ? 25 : 28),
                 fontWeight: FontWeight.w800,
               ),
             ),
-          const SizedBox(height: 5),
-          Text(
-            recovery
-                ? 'Elige una contraseña para volver a tu cuenta.'
-                : _register
-                ? 'Crea tu cuenta para coordinar la próxima edición.'
-                : 'Organiza el festival junto a tu equipo.',
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Color(0xFF10251D), fontSize: 13),
-          ),
-          const SizedBox(height: 16),
+          // En móviles bajos el lema de bienvenida se omite para que quepan
+          // los puestos y la noria; los textos de registro y recuperación
+          // explican qué hacer y se mantienen.
+          if (!(_shortPhone && !recovery && !_register)) ...[
+            const SizedBox(height: 5),
+            Text(
+              recovery
+                  ? 'Elige una contraseña para volver a tu cuenta.'
+                  : _register
+                  ? 'Crea tu cuenta para coordinar la próxima edición.'
+                  : 'Organiza el festival junto a tu equipo.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFF10251D), fontSize: 13),
+            ),
+          ],
+          SizedBox(height: _phone ? 10 : 16),
           if (!recovery && _register) ...[
             TextFormField(
               controller: _name,
@@ -375,6 +399,10 @@ class _AuthPageState extends State<AuthPage>
                 style: TextButton.styleFrom(
                   foregroundColor: const Color(0xFF087F4E),
                   padding: const EdgeInsets.symmetric(horizontal: 4),
+                  minimumSize: _phone ? const Size(0, 40) : null,
+                  tapTargetSize: _phone
+                      ? MaterialTapTargetSize.shrinkWrap
+                      : null,
                 ),
                 onPressed: _busy ? null : _recover,
                 child: const Text('He olvidado mi contraseña'),
@@ -387,7 +415,7 @@ class _AuthPageState extends State<AuthPage>
           const SizedBox(height: 8),
           SizedBox(
             width: double.infinity,
-            height: 48,
+            height: _phone ? 44 : 48,
             child: FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xFF078849),
@@ -425,6 +453,10 @@ class _AuthPageState extends State<AuthPage>
                 style: TextButton.styleFrom(
                   foregroundColor: const Color(0xFF10251D),
                   padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: _phone ? const Size(0, 40) : null,
+                  tapTargetSize: _phone
+                      ? MaterialTapTargetSize.shrinkWrap
+                      : null,
                 ),
                 onPressed: _busy
                     ? null
@@ -473,10 +505,10 @@ class _AuthPageState extends State<AuthPage>
         children: [
           Padding(
             padding: EdgeInsets.fromLTRB(
-              compact ? 20 : 32,
-              compact ? 36 : 44,
-              compact ? 20 : 32,
-              compact ? 20 : 32,
+              _phone ? 18 : (compact ? 20 : 32),
+              _phone ? 30 : (compact ? 36 : 44),
+              _phone ? 18 : (compact ? 20 : 32),
+              _phone ? 14 : (compact ? 20 : 32),
             ),
             child: form,
           ),
@@ -502,7 +534,17 @@ class _AuthPageState extends State<AuthPage>
 
   InputDecoration _fieldDecoration(String label, IconData icon) {
     // Relleno, bordes y colores vienen del tema común de formularios.
-    return InputDecoration(labelText: label, prefixIcon: Icon(icon));
+    return InputDecoration(
+      labelText: label,
+      prefixIcon: Icon(icon),
+      isDense: _phone,
+      contentPadding: _phone
+          ? EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: _shortPhone ? 11 : 13,
+            )
+          : null,
+    );
   }
 }
 

@@ -1,18 +1,21 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-/// Fondo del inicio de sesión con la noria girando.
+/// Fondo animado del inicio de sesión.
 ///
-/// La ilustración original lleva la noria pintada; aquí se usa una copia
-/// en la que se ha borrado y se dibuja encima una noria animada en el
-/// mismo sitio. Las cabinas cuelgan siempre derechas y los toldos que hay
-/// delante la siguen tapando.
+/// Sobre la ilustración se animan:
+/// - la noria (la ilustración es una copia en la que se ha borrado y aquí
+///   se dibuja girando, con las cabinas siempre derechas);
+/// - las dos guirnaldas de banderines, que se mecen con el viento;
+/// - el banderín de la carpa del logo, que ondea;
+/// - las luces de la carpa, que se encienden en cadena.
 ///
 /// La ilustración se ve siempre con su altura completa (nunca se cortan
-/// los puestos ni el logo). En pantallas estrechas (móvil) se recortan los
-/// lados; en pantallas más anchas que la imagen, los huecos laterales se
-/// rellenan con un reflejo de los bordes, que continúa árboles y toldos.
+/// los puestos ni el logo). En pantallas anchas los laterales se rellenan
+/// con un reflejo de los bordes; en pantallas verticales (móvil) se añade
+/// abajo una franja con los puestos y la noria, que si no quedarían fuera.
 class FerrisWheelBackground extends StatefulWidget {
   const FerrisWheelBackground({super.key});
 
@@ -51,86 +54,371 @@ class FerrisWheelBackground extends StatefulWidget {
     );
   }
 
+  /// En pantallas más estrechas que esto (ancho / alto) se añade la
+  /// franja de puestos abajo.
+  static const portraitAspect = 0.8;
+
   @override
   State<FerrisWheelBackground> createState() => _FerrisWheelBackgroundState();
 }
 
 class _FerrisWheelBackgroundState extends State<FerrisWheelBackground>
     with SingleTickerProviderStateMixin {
-  /// Una vuelta completa cada 40 segundos: tranquila, de fondo.
-  late final AnimationController _spin = AnimationController(
+  /// Ciclo de 40 s: una vuelta de la noria. El resto de animaciones dan
+  /// un número entero de ciclos en ese tiempo, así que no hay saltos.
+  late final AnimationController _clock = AnimationController(
     vsync: this,
     duration: const Duration(seconds: 40),
   );
 
+  ImageStream? _stream;
+  late final ImageStreamListener _listener = ImageStreamListener(
+    (info, _) => setState(() => _image = info.image),
+  );
+  ui.Image? _image;
+  bool _animate = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _spin.stop();
-    } else if (!_spin.isAnimating) {
-      _spin.repeat();
+    _animate = !MediaQuery.disableAnimationsOf(context);
+    if (!_animate) {
+      _clock.stop();
+    } else if (!_clock.isAnimating) {
+      _clock.repeat();
+    }
+    final stream = const AssetImage(FerrisWheelBackground.asset)
+        .resolve(createLocalImageConfiguration(context));
+    if (stream.key != _stream?.key) {
+      _stream?.removeListener(_listener);
+      _stream = stream..addListener(_listener);
     }
   }
 
   @override
   void dispose() {
-    _spin.dispose();
+    _stream?.removeListener(_listener);
+    _clock.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final rect = FerrisWheelBackground.imageRectFor(constraints.biggest);
-        Widget picture({bool mirrored = false}) => Transform.flip(
-          flipX: mirrored,
-          child: Image.asset(
-            FerrisWheelBackground.asset,
-            fit: BoxFit.fill,
-            filterQuality: FilterQuality.medium,
-          ),
-        );
-        return ClipRect(
-          child: Stack(
-            children: [
-              // Reflejos a los lados, solo si la pantalla es más ancha
-              // que la ilustración.
-              if (rect.left > 0) ...[
-                Positioned.fromRect(
-                  rect: rect.shift(Offset(-rect.width, 0)),
-                  child: picture(mirrored: true),
-                ),
-                Positioned.fromRect(
-                  rect: rect.shift(Offset(rect.width, 0)),
-                  child: picture(mirrored: true),
-                ),
-              ],
-              Positioned.fromRect(rect: rect, child: picture()),
-              Positioned.fill(
-                child: RepaintBoundary(
-                  child: CustomPaint(painter: _FerrisWheelPainter(_spin, rect)),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => Semantics(
+    image: true,
+    label: 'Ilustración de un festival en un parque',
+    child: RepaintBoundary(
+      child: CustomPaint(
+        painter: _ScenePainter(image: _image, clock: _clock, animate: _animate),
+        child: const SizedBox.expand(),
+      ),
+    ),
+  );
 }
 
-class _FerrisWheelPainter extends CustomPainter {
-  _FerrisWheelPainter(this.turn, this.imageRect) : super(repaint: turn);
+class _ScenePainter extends CustomPainter {
+  _ScenePainter({
+    required this.image,
+    required this.clock,
+    required this.animate,
+  }) : super(repaint: clock);
 
-  final Animation<double> turn;
+  final ui.Image? image;
+  final Animation<double> clock;
+  final bool animate;
 
-  /// Dónde está la ilustración en pantalla.
-  final Rect imageRect;
-
-  // Medidas en píxeles de la ilustración original.
   static const _imageSize = FerrisWheelBackground.imageSize;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final image = this.image;
+    if (image == null) {
+      // Mientras carga: el mismo cielo que la ilustración.
+      canvas.drawRect(
+        Offset.zero & size,
+        Paint()
+          ..shader = ui.Gradient.linear(
+            Offset.zero,
+            Offset(0, size.height),
+            const [Color(0xFF6FDAF7), Color(0xFFFFF8E3)],
+          ),
+      );
+      return;
+    }
+    final t = clock.value;
+    final rect = FerrisWheelBackground.imageRectFor(size);
+    final s = rect.width / _imageSize.width;
+    final scene = _Scene(image, t, animate);
+
+    // Reflejos a los lados, si la pantalla es más ancha que la imagen.
+    // Los píxeles del borde de la ilustración son más claros y dejaban una
+    // línea en la unión, así que el reflejo se hace a partir del píxel
+    // _Scene.edge (por dentro) y la ilustración no pinta esos bordes.
+    final mirrored = rect.left > 0;
+    if (mirrored) {
+      const e = _Scene.edge;
+      for (final origin in [
+        rect.left + 2 * e * s,
+        rect.left + (2 * _imageSize.width - 2 * e) * s,
+      ]) {
+        canvas.save();
+        canvas.translate(origin, rect.top);
+        canvas.scale(-s, s);
+        scene.paint(canvas, wheel: false);
+        canvas.restore();
+      }
+    }
+
+    canvas.save();
+    canvas.translate(rect.left, rect.top);
+    canvas.scale(s);
+    scene.paint(canvas, wheel: true, trimEdges: mirrored);
+    canvas.restore();
+
+    if (size.width / size.height < FerrisWheelBackground.portraitAspect) {
+      scene.paintStallsBand(canvas, size);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ScenePainter old) =>
+      old.image != image || old.clock != clock || old.animate != animate;
+}
+
+/// Dibuja la ilustración y sus animaciones en coordenadas de la imagen.
+class _Scene {
+  _Scene(this.image, this.t, this.animate);
+
+  final ui.Image image;
+
+  /// Momento del ciclo de 40 s, de 0 a 1.
+  final double t;
+  final bool animate;
+
+  static const _imageSize = FerrisWheelBackground.imageSize;
+
+  Paint get _imagePaint => Paint()..filterQuality = FilterQuality.medium;
+
+  Paint get _texture => Paint()
+    ..filterQuality = FilterQuality.medium
+    ..shader = ImageShader(
+      image,
+      TileMode.clamp,
+      TileMode.clamp,
+      Matrix4.identity().storage,
+      filterQuality: FilterQuality.medium,
+    );
+
+  /// Píxeles del borde izquierdo y derecho que no se usan al reflejar.
+  static const edge = 3.0;
+
+  void paint(Canvas canvas, {required bool wheel, bool trimEdges = false}) {
+    if (trimEdges) {
+      final src = Rect.fromLTRB(
+        edge,
+        0,
+        _imageSize.width - edge,
+        _imageSize.height,
+      );
+      canvas.drawImageRect(image, src, src, _imagePaint);
+    } else {
+      canvas.drawImage(image, Offset.zero, _imagePaint);
+    }
+    if (animate) {
+      // Solo se mueve el tramo que cuelga sobre el cielo: los banderines
+      // de los extremos están encima de las hojas y, si se movieran,
+      // arrastrarían la hoja con ellos.
+      _garland(canvas, _leftString, 0, from: 145, to: 650);
+      _garland(canvas, _rightString, 2.1, from: 1030, to: 1525);
+      _logoFlag(canvas);
+      _tentLights(canvas);
+    }
+    if (wheel) _wheel(canvas);
+  }
+
+  // ---------------------------------------------------------------------
+  // Guirnaldas: la malla de la zona de los banderines se deforma como un
+  // péndulo colgado del cordel (el cordel queda quieto y las puntas se
+  // mecen), con una ola que recorre la guirnalda.
+
+  /// Puntos del cordel medidos sobre la ilustración.
+  static const _leftString = [
+    Offset(0, 133),
+    Offset(50, 140),
+    Offset(100, 146),
+    Offset(150, 147),
+    Offset(200, 143),
+    Offset(250, 135),
+    Offset(300, 123),
+    Offset(350, 110),
+    Offset(400, 96),
+    Offset(450, 80),
+    Offset(500, 62),
+    Offset(550, 42),
+    Offset(600, 20),
+    Offset(650, -2),
+  ];
+  static const _rightString = [
+    Offset(1030, -2),
+    Offset(1100, 45),
+    Offset(1150, 63),
+    Offset(1200, 80),
+    Offset(1250, 98),
+    Offset(1300, 115),
+    Offset(1350, 126),
+    Offset(1400, 135),
+    Offset(1450, 142),
+    Offset(1500, 147),
+    Offset(1550, 147),
+    Offset(1600, 143),
+    Offset(1671, 135),
+  ];
+
+  static double _stringY(List<Offset> points, double x) {
+    for (var i = 1; i < points.length; i++) {
+      final a = points[i - 1];
+      final b = points[i];
+      if (x <= b.dx) {
+        final k = ((x - a.dx) / (b.dx - a.dx)).clamp(0.0, 1.0);
+        return a.dy + (b.dy - a.dy) * k;
+      }
+    }
+    return points.last.dy;
+  }
+
+  void _garland(
+    Canvas canvas,
+    List<Offset> string,
+    double phase, {
+    required double from,
+    required double to,
+  }) {
+    const rows = <double>[-14, 0, 10, 20, 30, 40, 50, 60, 70, 84];
+    const step = 8.0;
+    // 12 balanceos por ciclo: uno cada 3,3 s.
+    final wind = t * 2 * math.pi * 12 + phase;
+    final x0 = math.max(0.0, from);
+    final x1 = math.min(_imageSize.width, to);
+
+    Offset point(double x, double v) => Offset(x, _stringY(string, x) + v);
+    Offset moved(double x, double v) {
+      // Cuánto se mueve según lo lejos que esté del cordel.
+      final weight = v <= 0
+          ? 0.0
+          : v <= 60
+          ? v / 60
+          : (84 - v) / 24;
+      final edge = (math.min(x - x0, x1 - x) / 35).clamp(0.0, 1.0);
+      final swing = math.sin(wind - x * 0.018) * weight * edge;
+      return point(x, v) + Offset(10 * swing, -2.2 * swing.abs());
+    }
+
+    final positions = <Offset>[];
+    final texture = <Offset>[];
+    for (var x = x0; x < x1; x += step) {
+      final xr = math.min(x + step, x1);
+      for (var r = 1; r < rows.length; r++) {
+        final va = rows[r - 1];
+        final vb = rows[r];
+        final quad = [(x, va), (xr, va), (xr, vb), (x, vb)];
+        for (final i in const [0, 1, 2, 0, 2, 3]) {
+          final (qx, qv) = quad[i];
+          positions.add(moved(qx, qv));
+          texture.add(point(qx, qv));
+        }
+      }
+    }
+    canvas.drawVertices(
+      ui.Vertices(VertexMode.triangles, positions, textureCoordinates: texture),
+      BlendMode.srcOver,
+      _texture,
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // Banderín rojo de la carpa del logo: ondea desde el mástil (x = 833).
+
+  void _logoFlag(Canvas canvas) {
+    const pole = 833.0;
+    const left = 826.0;
+    const right = 900.0;
+    const top = 4.0;
+    const bottom = 52.0;
+    const step = 4.0;
+    // Un aleteo por segundo.
+    final wind = t * 2 * math.pi * 40;
+
+    Offset moved(double x, double y) {
+      if (x <= pole) return Offset(x, y);
+      final wx =
+          math.min((x - pole) / 40, 1.0) * ((right - x) / 22).clamp(0, 1);
+      final wy = math.sin(math.pi * (y - top) / (bottom - top));
+      final wave = math.sin(wind - (x - pole) * 0.16) * wx * wy;
+      return Offset(x - 0.8 * wave.abs(), y + 3.2 * wave);
+    }
+
+    final positions = <Offset>[];
+    final texture = <Offset>[];
+    for (var x = left; x < right; x += step) {
+      for (var y = top; y < bottom; y += step) {
+        final quad = [
+          Offset(x, y),
+          Offset(x + step, y),
+          Offset(x + step, y + step),
+          Offset(x, y + step),
+        ];
+        for (final i in const [0, 1, 2, 0, 2, 3]) {
+          positions.add(moved(quad[i].dx, quad[i].dy));
+          texture.add(quad[i]);
+        }
+      }
+    }
+    canvas.drawVertices(
+      ui.Vertices(VertexMode.triangles, positions, textureCoordinates: texture),
+      BlendMode.srcOver,
+      _texture,
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // Luces amarillas alrededor de la carpa: se encienden en cadena.
+
+  static const _lights = [
+    Offset(729, 86),
+    Offset(748, 73),
+    Offset(766, 62),
+    Offset(786, 51),
+    Offset(807, 44),
+    Offset(862, 49),
+    Offset(883, 53),
+    Offset(903, 63),
+    Offset(922, 74),
+    Offset(940, 87),
+  ];
+
+  void _tentLights(Canvas canvas) {
+    // 16 recorridos por ciclo: uno cada 2,5 s.
+    final chase = t * 2 * math.pi * 16;
+    for (var i = 0; i < _lights.length; i++) {
+      final b = math.pow(0.5 + 0.5 * math.sin(chase - i * 0.7), 3).toDouble();
+      final p = _lights[i];
+      canvas.drawCircle(
+        p,
+        9,
+        Paint()
+          ..color = const Color(0xFFFFE27A).withValues(alpha: 0.55 * b)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+      );
+      canvas.drawCircle(
+        p,
+        2.6,
+        Paint()..color = Colors.white.withValues(alpha: 0.7 * b),
+      );
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // Noria.
+
   static const _hub = Offset(1300, 578);
   static const _radius = 102.0;
   static const _cabins = 12;
@@ -164,12 +452,8 @@ class _FerrisWheelPainter extends CustomPainter {
     _tents(),
   );
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Mismo encuadre que la ilustración, para caer justo encima.
+  void _wheel(Canvas canvas) {
     canvas.save();
-    canvas.translate(imageRect.left, imageRect.top);
-    canvas.scale(imageRect.width / _imageSize.width);
     canvas.clipPath(_visible);
 
     final legPaint = Paint()
@@ -180,7 +464,7 @@ class _FerrisWheelPainter extends CustomPainter {
       canvas.drawLine(_hub, leg, legPaint);
     }
 
-    final angle = turn.value * 2 * math.pi;
+    final angle = t * 2 * math.pi;
     final spokePaint = Paint()
       ..color = _spokeColor
       ..strokeWidth = 3.2
@@ -233,7 +517,72 @@ class _FerrisWheelPainter extends CustomPainter {
     );
   }
 
-  @override
-  bool shouldRepaint(_FerrisWheelPainter old) =>
-      old.imageRect != imageRect || old.turn != turn;
+  // ---------------------------------------------------------------------
+  // Franja de puestos para pantallas verticales: junta los puestos de la
+  // izquierda con los de la derecha (y la noria), fundidos por el centro,
+  // y la coloca abajo a todo el ancho.
+
+  // Se recortan los arbustos del borde inferior (de 885 a 941) para que
+  // la noria quede más abajo y no la tape la tarjeta del formulario.
+  static const _bandTop = 430.0;
+  static const _bandBottom = 885.0;
+  static const _leftPiece = Rect.fromLTRB(0, _bandTop, 760, _bandBottom);
+  static const _rightPiece = Rect.fromLTRB(1000, _bandTop, 1671, _bandBottom);
+  static const _overlap = 60.0;
+
+  void paintStallsBand(Canvas canvas, Size size) {
+    // El trozo derecho empieza donde acaba el izquierdo, menos el fundido.
+    final shift = _leftPiece.right - _overlap - _rightPiece.left;
+    final bandWidth = _rightPiece.right + shift;
+    final scale = size.width / bandWidth;
+    final bandHeight = _leftPiece.height * scale;
+    final bandRect = Rect.fromLTWH(
+      0,
+      size.height - bandHeight,
+      size.width,
+      bandHeight,
+    );
+
+    canvas.saveLayer(bandRect, Paint());
+    canvas.save();
+    canvas.translate(0, bandRect.top);
+    canvas.scale(scale);
+    canvas.translate(0, -_bandTop);
+
+    canvas.drawImageRect(image, _leftPiece, _leftPiece, _imagePaint);
+
+    final rightDest = _rightPiece.shift(Offset(shift, 0));
+    canvas.saveLayer(rightDest, Paint());
+    canvas.save();
+    canvas.translate(shift, 0);
+    canvas.drawImageRect(image, _rightPiece, _rightPiece, _imagePaint);
+    _wheel(canvas);
+    canvas.restore();
+    // Fundido horizontal con el trozo izquierdo.
+    canvas.drawRect(
+      rightDest,
+      Paint()
+        ..blendMode = BlendMode.dstIn
+        ..shader = ui.Gradient.linear(
+          Offset(rightDest.left, 0),
+          Offset(rightDest.left + _overlap, 0),
+          const [Color(0x00000000), Color(0xFF000000)],
+        ),
+    );
+    canvas.restore();
+    canvas.restore();
+
+    // Fundido por arriba con el resto del fondo.
+    canvas.drawRect(
+      bandRect,
+      Paint()
+        ..blendMode = BlendMode.dstIn
+        ..shader = ui.Gradient.linear(
+          bandRect.topLeft,
+          Offset(0, bandRect.top + bandHeight * 0.22),
+          const [Color(0x00000000), Color(0xFF000000)],
+        ),
+    );
+    canvas.restore();
+  }
 }
