@@ -149,35 +149,48 @@ class _ScenePainter extends CustomPainter {
     final s = rect.width / _imageSize.width;
     final scene = _Scene(image, t, animate);
 
-    // Reflejos a los lados, si la pantalla es más ancha que la imagen.
-    // Los píxeles del borde de la ilustración son más claros y dejaban una
-    // línea en la unión, así que el reflejo se hace a partir del píxel
-    // _Scene.edge (por dentro) y la ilustración no pinta esos bordes.
-    final mirrored = rect.left > 0;
-    if (mirrored) {
-      const e = _Scene.edge;
-      for (final origin in [
-        rect.left + 2 * e * s,
-        rect.left + (2 * _imageSize.width - 2 * e) * s,
+    if (rect.left <= 0) {
+      canvas.save();
+      canvas.translate(rect.left, rect.top);
+      canvas.scale(s);
+      scene.paint(canvas, wheel: true);
+      canvas.restore();
+    } else {
+      // Pantalla más ancha que la ilustración: el centro (logo y camino)
+      // se queda igual y los dos laterales se estiran un poco hasta el
+      // borde. Así no hay reflejos ni costuras. Las uniones van en píxeles
+      // enteros y sin antialias para que no quede ninguna línea.
+      final iw = _imageSize.width;
+      final a = (rect.left + _splitLeft * s).roundToDouble();
+      final b = (rect.left + _splitRight * s).roundToDouble();
+      for (final (from, to, left, right) in [
+        (0.0, _splitLeft, 0.0, a),
+        (_splitLeft, _splitRight, a, b),
+        (_splitRight, iw, b, size.width),
       ]) {
         canvas.save();
-        canvas.translate(origin, rect.top);
-        canvas.scale(-s, s);
+        canvas.clipRect(
+          Rect.fromLTRB(left, 0, right, size.height),
+          doAntiAlias: false,
+        );
+        final sx = (right - left) / (to - from);
+        canvas.translate(left - from * sx, rect.top);
+        canvas.scale(sx, s);
         scene.paint(canvas, wheel: false);
+        if (to == iw) scene.paintWheel(canvas, unstretch: s / sx);
         canvas.restore();
       }
     }
-
-    canvas.save();
-    canvas.translate(rect.left, rect.top);
-    canvas.scale(s);
-    scene.paint(canvas, wheel: true, trimEdges: mirrored);
-    canvas.restore();
 
     if (size.width / size.height < FerrisWheelBackground.portraitAspect) {
       scene.paintStallsBand(canvas, size);
     }
   }
+
+  /// Tramo central que nunca se estira (logo y camino); fuera de él hay
+  /// cielo, hojas, guirnaldas y puestos, que aguantan bien un estiramiento.
+  static const _splitLeft = 660.0;
+  static const _splitRight = 1015.0;
 
   @override
   bool shouldRepaint(_ScenePainter old) =>
@@ -208,27 +221,14 @@ class _Scene {
       filterQuality: FilterQuality.medium,
     );
 
-  /// Píxeles del borde izquierdo y derecho que no se usan al reflejar.
-  static const edge = 3.0;
-
-  void paint(Canvas canvas, {required bool wheel, bool trimEdges = false}) {
-    if (trimEdges) {
-      final src = Rect.fromLTRB(
-        edge,
-        0,
-        _imageSize.width - edge,
-        _imageSize.height,
-      );
-      canvas.drawImageRect(image, src, src, _imagePaint);
-    } else {
-      canvas.drawImage(image, Offset.zero, _imagePaint);
-    }
+  void paint(Canvas canvas, {required bool wheel}) {
+    canvas.drawImage(image, Offset.zero, _imagePaint);
     if (animate) {
-      // Solo se mueve el tramo que cuelga sobre el cielo: los banderines
-      // de los extremos están encima de las hojas y, si se movieran,
-      // arrastrarían la hoja con ellos.
-      _garland(canvas, _leftString, 0, from: 145, to: 650);
-      _garland(canvas, _rightString, 2.1, from: 1030, to: 1525);
+      // Las hojas que colgaban bajo las guirnaldas se han quitado de la
+      // ilustración, así que se mueven todos los banderines. Las hojas que
+      // quedan están por encima del cordel, que no se mueve.
+      _garland(canvas, _leftString, 0, from: 0, to: 650);
+      _garland(canvas, _rightString, 2.1, from: 1030, to: 1671);
       _logoFlag(canvas);
       _tentLights(canvas);
     }
@@ -452,9 +452,20 @@ class _Scene {
     _tents(),
   );
 
-  void _wheel(Canvas canvas) {
+  /// [unstretch] deshace un estiramiento horizontal del lienzo alrededor
+  /// del eje, para que la noria siga redonda. Los toldos que la tapan sí
+  /// se recortan estirados, igual que la ilustración.
+  void paintWheel(Canvas canvas, {double unstretch = 1}) =>
+      _wheel(canvas, unstretch: unstretch);
+
+  void _wheel(Canvas canvas, {double unstretch = 1}) {
     canvas.save();
     canvas.clipPath(_visible);
+    if (unstretch != 1) {
+      canvas.translate(_hub.dx, 0);
+      canvas.scale(unstretch, 1);
+      canvas.translate(-_hub.dx, 0);
+    }
 
     final legPaint = Paint()
       ..color = _spokeColor
