@@ -242,35 +242,26 @@ class _Scene {
 
   /// Puntos del cordel medidos sobre la ilustración.
   static const _leftString = [
-    Offset(0, 133),
-    Offset(50, 140),
-    Offset(100, 146),
-    Offset(150, 147),
-    Offset(200, 143),
-    Offset(250, 135),
-    Offset(300, 123),
-    Offset(350, 110),
-    Offset(400, 96),
-    Offset(450, 80),
-    Offset(500, 62),
-    Offset(550, 42),
-    Offset(600, 20),
-    Offset(650, -2),
+    Offset(0, 135.3), Offset(25, 139.9), Offset(50, 143.4), //
+    Offset(75, 146.0), Offset(100, 147.5), Offset(125, 148.1),
+    Offset(150, 147.8), Offset(175, 146.6), Offset(200, 144.5),
+    Offset(225, 141.5), Offset(250, 137.8), Offset(275, 133.2),
+    Offset(300, 127.9), Offset(325, 121.9), Offset(350, 115.2),
+    Offset(375, 107.8), Offset(400, 99.7), Offset(425, 91.0),
+    Offset(450, 81.8), Offset(475, 72.0), Offset(500, 61.6),
+    Offset(525, 50.8), Offset(550, 39.5), Offset(575, 27.7),
+    Offset(600, 15.5), Offset(625, 3.0), Offset(650, -10.0),
   ];
   static const _rightString = [
-    Offset(1030, -2),
-    Offset(1100, 45),
-    Offset(1150, 63),
-    Offset(1200, 80),
-    Offset(1250, 98),
-    Offset(1300, 115),
-    Offset(1350, 126),
-    Offset(1400, 135),
-    Offset(1450, 142),
-    Offset(1500, 147),
-    Offset(1550, 147),
-    Offset(1600, 143),
-    Offset(1671, 135),
+    Offset(1025, -3.5), Offset(1050, 8.1), Offset(1075, 19.6), //
+    Offset(1100, 30.9), Offset(1125, 41.9), Offset(1150, 52.6),
+    Offset(1175, 63.0), Offset(1200, 73.0), Offset(1225, 82.5),
+    Offset(1250, 91.6), Offset(1275, 100.2), Offset(1300, 108.2),
+    Offset(1325, 115.6), Offset(1350, 122.3), Offset(1375, 128.4),
+    Offset(1400, 133.7), Offset(1425, 138.3), Offset(1450, 142.0),
+    Offset(1475, 144.9), Offset(1500, 146.8), Offset(1525, 147.9),
+    Offset(1550, 147.9), Offset(1575, 146.9), Offset(1600, 144.8),
+    Offset(1625, 141.6), Offset(1650, 137.3), Offset(1671, 132.7),
   ];
 
   static double _stringY(List<Offset> points, double x) {
@@ -309,7 +300,9 @@ class _Scene {
           : (84 - v) / 24;
       final edge = (math.min(x - x0, x1 - x) / 35).clamp(0.0, 1.0);
       final swing = math.sin(wind - x * 0.018) * weight * edge;
-      return point(x, v) + Offset(10 * swing, -2.2 * swing.abs());
+      // Se desliza siguiendo la curva del cordel: así la parte de arriba
+      // de cada banderín nunca se separa de él.
+      return point(x + 10 * swing, v) + Offset(0, -2.2 * swing.abs());
     }
 
     final positions = <Offset>[];
