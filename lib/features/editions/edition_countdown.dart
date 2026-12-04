@@ -98,11 +98,13 @@ class _EditionCountdownCardState extends State<EditionCountdownCard> {
     if (phase == FairPhase.finished) return const SizedBox.shrink();
     // Una edición archivada ya está cerrada: no tiene cuenta atrás.
     if (widget.edition['archived_at'] != null) return const SizedBox.shrink();
+    // En el móvil, la tarjeta va algo más compacta.
+    final phone = MediaQuery.sizeOf(context).width < 600;
 
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(phone ? 18 : 24),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -121,26 +123,32 @@ class _EditionCountdownCardState extends State<EditionCountdownCard> {
         children: [
           // Las banderitas no paran de mecerse (salvo con animaciones
           // reducidas, que AnimatedBunting ya respeta).
-          const Positioned(
+          Positioned(
             top: -2,
             left: 0,
             right: 0,
             child: IgnorePointer(
-              child: AnimatedBunting(flagCount: 13, height: 30, sag: 0.5),
+              child: AnimatedBunting(
+                flagCount: 13,
+                height: phone ? 20 : 30,
+                sag: 0.5,
+              ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(18, 34, 18, 18),
+            padding: phone
+                ? const EdgeInsets.fromLTRB(12, 22, 12, 11)
+                : const EdgeInsets.fromLTRB(18, 34, 18, 18),
             child: phase == FairPhase.upcoming
-                ? _upcoming(schedule)
-                : _running(schedule),
+                ? _upcoming(schedule, phone)
+                : _running(schedule, phone),
           ),
         ],
       ),
     );
   }
 
-  Widget _upcoming(FairSchedule schedule) {
+  Widget _upcoming(FairSchedule schedule, bool phone) {
     final left = schedule.start.difference(_now);
     final title = widget.edition['title'] as String? ?? 'el festival';
     return Semantics(
@@ -152,27 +160,27 @@ class _EditionCountdownCardState extends State<EditionCountdownCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const _Eyebrow('CUENTA ATRÁS'),
-          const SizedBox(height: 4),
+          SizedBox(height: phone ? 2 : 4),
           Text(
             'Para que empiece $title',
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               color: Colors.white,
-              fontSize: 17,
+              fontSize: phone ? 14 : 17,
               height: 1.2,
               fontWeight: FontWeight.w800,
             ),
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: phone ? 8 : 14),
           Row(
             children: [
               _TimeTile(value: left.inDays, label: 'días', pad: false),
-              const SizedBox(width: 8),
+              SizedBox(width: phone ? 5 : 8),
               _TimeTile(value: left.inHours % 24, label: 'horas'),
-              const SizedBox(width: 8),
+              SizedBox(width: phone ? 5 : 8),
               _TimeTile(value: left.inMinutes % 60, label: 'min'),
-              const SizedBox(width: 8),
+              SizedBox(width: phone ? 5 : 8),
               _TimeTile(value: left.inSeconds % 60, label: 'seg'),
             ],
           ),
@@ -181,7 +189,7 @@ class _EditionCountdownCardState extends State<EditionCountdownCard> {
     );
   }
 
-  Widget _running(FairSchedule schedule) {
+  Widget _running(FairSchedule schedule, bool phone) {
     final day = schedule.dayNumber(_now);
     final total = schedule.totalDays;
     return Column(
@@ -193,9 +201,9 @@ class _EditionCountdownCardState extends State<EditionCountdownCard> {
           '¡${widget.edition['title'] as String? ?? 'El festival'} está en marcha!',
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
+          style: TextStyle(
             color: Colors.white,
-            fontSize: 20,
+            fontSize: phone ? 17 : 20,
             fontWeight: FontWeight.w900,
           ),
         ),
@@ -207,12 +215,12 @@ class _EditionCountdownCardState extends State<EditionCountdownCard> {
             fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: phone ? 9 : 12),
         ClipRRect(
           borderRadius: BorderRadius.circular(4),
           child: LinearProgressIndicator(
             value: day / total,
-            minHeight: 8,
+            minHeight: phone ? 6 : 8,
             color: AppColors.flagYellow,
             backgroundColor: Colors.white.withValues(alpha: 0.2),
           ),
@@ -232,7 +240,7 @@ class _Eyebrow extends StatelessWidget {
     text,
     style: TextStyle(
       color: Colors.white.withValues(alpha: 0.75),
-      fontSize: 11.5,
+      fontSize: MediaQuery.sizeOf(context).width < 600 ? 10.5 : 11.5,
       letterSpacing: 1.4,
       fontWeight: FontWeight.w800,
     ),
@@ -250,12 +258,13 @@ class _TimeTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = pad ? value.toString().padLeft(2, '0') : '$value';
+    final phone = MediaQuery.sizeOf(context).width < 600;
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: EdgeInsets.symmetric(vertical: phone ? 4 : 10),
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(phone ? 11 : 16),
           border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
         ),
         child: Column(
@@ -278,9 +287,9 @@ class _TimeTile extends StatelessWidget {
                   text,
                   key: ValueKey(text),
                   maxLines: 1,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: Colors.white,
-                    fontSize: 26,
+                    fontSize: phone ? 18 : 26,
                     height: 1.1,
                     fontWeight: FontWeight.w900,
                     fontFeatures: [FontFeature.tabularFigures()],
@@ -293,7 +302,7 @@ class _TimeTile extends StatelessWidget {
               label,
               style: TextStyle(
                 color: Colors.white.withValues(alpha: 0.8),
-                fontSize: 11,
+                fontSize: phone ? 9.5 : 11,
                 fontWeight: FontWeight.w700,
               ),
             ),

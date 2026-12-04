@@ -39,23 +39,34 @@ class FestivalNavBar extends StatelessWidget {
   final Axis direction;
 
   static const barHeight = 68.0;
+
+  /// En el móvil la barra es más fina.
+  static const phoneBarHeight = 56.0;
   static const railWidth = 88.0;
   static const railSlot = 72.0;
-  static const _radius = 28.0;
   static const _inset = 6.0;
+
+  static bool _isPhone(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < 600;
+
+  static double barHeightOf(BuildContext context) =>
+      _isPhone(context) ? phoneBarHeight : barHeight;
 
   /// Espacio que la barra ocupa sobre el contenido (barra + margen).
   static double overlapOf(BuildContext context) =>
-      barHeight + 12 + MediaQuery.paddingOf(context).bottom + 12;
+      barHeightOf(context) + 12 + MediaQuery.paddingOf(context).bottom + 12;
 
   bool get _horizontal => direction == Axis.horizontal;
 
   @override
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final phone = _horizontal && _isPhone(context);
+    final height = phone ? phoneBarHeight : barHeight;
+    final radius = phone ? 22.0 : 28.0;
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(_radius),
+        borderRadius: BorderRadius.circular(radius),
         boxShadow: [
           BoxShadow(
             color: AppColors.greenDeep.withValues(alpha: 0.16),
@@ -70,23 +81,27 @@ class FestivalNavBar extends StatelessWidget {
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(_radius),
+        borderRadius: BorderRadius.circular(radius),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
           child: Container(
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.84),
-              borderRadius: BorderRadius.circular(_radius),
+              borderRadius: BorderRadius.circular(radius),
               border: Border.all(color: Colors.white.withValues(alpha: 0.9)),
             ),
             child: Material(
               type: MaterialType.transparency,
               child: _horizontal
                   ? SizedBox(
-                      height: barHeight,
+                      height: height,
                       child: LayoutBuilder(
-                        builder: (context, c) =>
-                            _content(c.maxWidth / items.length, reduceMotion),
+                        builder: (context, c) => _content(
+                          c.maxWidth / items.length,
+                          reduceMotion,
+                          height,
+                          phone,
+                        ),
                       ),
                     )
                   : SizedBox(
@@ -94,7 +109,12 @@ class FestivalNavBar extends StatelessWidget {
                       height: railSlot * items.length + _inset * 2,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: _inset),
-                        child: _content(railSlot, reduceMotion),
+                        child: _content(
+                          railSlot,
+                          reduceMotion,
+                          barHeight,
+                          false,
+                        ),
                       ),
                     ),
             ),
@@ -104,8 +124,9 @@ class FestivalNavBar extends StatelessWidget {
     );
   }
 
-  Widget _content(double slot, bool reduceMotion) {
+  Widget _content(double slot, bool reduceMotion, double height, bool phone) {
     final index = selectedIndex;
+    final inset = phone ? 5.0 : _inset;
     return Stack(
       children: [
         if (index != null)
@@ -115,11 +136,11 @@ class FestivalNavBar extends StatelessWidget {
                 : const Duration(milliseconds: 460),
             // Curva con un leve rebote final, como un muelle.
             curve: const Cubic(0.3, 1.32, 0.6, 1),
-            left: _horizontal ? slot * index + _inset : _inset,
-            top: _horizontal ? _inset : slot * index + 2,
-            width: _horizontal ? slot - _inset * 2 : railWidth - _inset * 2,
-            height: _horizontal ? barHeight - _inset * 2 : slot - 4,
-            child: const _Indicator(),
+            left: _horizontal ? slot * index + inset : inset,
+            top: _horizontal ? inset : slot * index + 2,
+            width: _horizontal ? slot - inset * 2 : railWidth - inset * 2,
+            height: _horizontal ? height - inset * 2 : slot - 4,
+            child: _Indicator(radius: phone ? 18 : 22),
           ),
         Flex(
           direction: direction,
@@ -127,10 +148,11 @@ class FestivalNavBar extends StatelessWidget {
             for (var i = 0; i < items.length; i++)
               SizedBox(
                 width: _horizontal ? slot : railWidth,
-                height: _horizontal ? barHeight : slot,
+                height: _horizontal ? height : slot,
                 child: _NavButton(
                   item: items[i],
                   selected: i == index,
+                  compact: phone,
                   onTap: () {
                     HapticFeedback.selectionClick();
                     onSelected(i);
@@ -145,12 +167,14 @@ class FestivalNavBar extends StatelessWidget {
 }
 
 class _Indicator extends StatelessWidget {
-  const _Indicator();
+  const _Indicator({required this.radius});
+
+  final double radius;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(radius),
       gradient: const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
@@ -194,11 +218,15 @@ class _NavButton extends StatelessWidget {
     required this.item,
     required this.selected,
     required this.onTap,
+    this.compact = false,
   });
 
   final FestivalNavItem item;
   final bool selected;
   final VoidCallback onTap;
+
+  /// Versión fina de la barra en el móvil.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -235,17 +263,17 @@ class _NavButton extends StatelessWidget {
                 child: Icon(
                   selected ? item.activeIcon : item.icon,
                   key: ValueKey(selected),
-                  size: 24,
+                  size: compact ? 22 : 24,
                   color: color,
                 ),
               ),
             ),
-            const SizedBox(height: 3),
+            SizedBox(height: compact ? 2 : 3),
             AnimatedDefaultTextStyle(
               duration: AppMotion.medium,
               style: TextStyle(
                 fontFamily: DefaultTextStyle.of(context).style.fontFamily,
-                fontSize: 11.5,
+                fontSize: compact ? 10.5 : 11.5,
                 height: 1.1,
                 letterSpacing: 0.1,
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w600,

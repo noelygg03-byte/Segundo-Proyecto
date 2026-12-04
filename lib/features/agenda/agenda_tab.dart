@@ -84,6 +84,9 @@ class _AgendaTabState extends State<AgendaTab> with WidgetsBindingObserver {
   late final repo = AgendaRepository(db);
   final ScrollController _dateScrollController = ScrollController();
   final Map<int, GlobalKey> _dateItemKeys = {};
+
+  /// En el móvil todo va un poco más compacto.
+  bool get _phone => MediaQuery.sizeOf(context).width < 600;
   late final String id = widget.edition['id'] as String;
   RealtimeChannel? channel;
   List<Map<String, dynamic>> rows = [];
@@ -247,6 +250,8 @@ class _AgendaTabState extends State<AgendaTab> with WidgetsBindingObserver {
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
+                  // Todos los campos a lo ancho y con la misma separación.
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     TextFormField(
                       controller: title,
@@ -270,6 +275,7 @@ class _AgendaTabState extends State<AgendaTab> with WidgetsBindingObserver {
                           .toList(),
                       onChanged: (v) => update(() => selectedCategory = v!),
                     ),
+                    const SizedBox(height: 10),
                     TextButton.icon(
                       icon: const Icon(Icons.calendar_today),
                       label: Text(dateFormat.format(day)),
@@ -283,32 +289,50 @@ class _AgendaTabState extends State<AgendaTab> with WidgetsBindingObserver {
                         if (value != null) update(() => day = value);
                       },
                     ),
-                    TextButton.icon(
-                      icon: const Icon(Icons.schedule),
-                      label: Text('Inicio ${start.format(dialogContext)}'),
-                      onPressed: () async {
-                        final value = await showTimePicker(
-                          context: dialogContext,
-                          initialTime: start,
-                        );
-                        if (value != null) update(() => start = value);
-                      },
+                    const SizedBox(height: 10),
+                    // Inicio y fin, uno al lado del otro.
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextButton.icon(
+                            icon: const Icon(Icons.schedule),
+                            label: Text(
+                              'Inicio ${start.format(dialogContext)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            onPressed: () async {
+                              final value = await showTimePicker(
+                                context: dialogContext,
+                                initialTime: start,
+                              );
+                              if (value != null) update(() => start = value);
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextButton.icon(
+                            icon: const Icon(Icons.schedule_outlined),
+                            label: Text(
+                              end == null
+                                  ? 'Sin hora de fin'
+                                  : 'Fin ${end!.format(dialogContext)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            onPressed: () async {
+                              final value = await showTimePicker(
+                                context: dialogContext,
+                                initialTime: end ?? start,
+                              );
+                              if (value != null) update(() => end = value);
+                            },
+                          ),
+                        ),
+                      ],
                     ),
-                    TextButton.icon(
-                      icon: const Icon(Icons.schedule_outlined),
-                      label: Text(
-                        end == null
-                            ? 'Sin hora de fin'
-                            : 'Fin ${end!.format(dialogContext)}',
-                      ),
-                      onPressed: () async {
-                        final value = await showTimePicker(
-                          context: dialogContext,
-                          initialTime: end ?? start,
-                        );
-                        if (value != null) update(() => end = value);
-                      },
-                    ),
+                    const SizedBox(height: 10),
                     TextField(
                       controller: location,
                       decoration: const InputDecoration(labelText: 'Ubicación'),
@@ -424,10 +448,10 @@ class _AgendaTabState extends State<AgendaTab> with WidgetsBindingObserver {
                           // Dentro de la edición: cuenta atrás hasta la feria.
                           if (WorkspaceInsets.hasHeader(context)) ...[
                             EditionCountdownCard(edition: widget.edition),
-                            const SizedBox(height: 18),
+                            SizedBox(height: _phone ? 12 : 18),
                           ],
                           _buildDateSelector(),
-                          const SizedBox(height: 20),
+                          SizedBox(height: _phone ? 14 : 20),
                           if (loading)
                             const SkeletonList(count: 3)
                           else if (error != null)
@@ -488,16 +512,21 @@ class _AgendaTabState extends State<AgendaTab> with WidgetsBindingObserver {
                                   constraints: const BoxConstraints(
                                     maxWidth: 360,
                                   ),
+                                  // En el móvil, botón tipo píldora del ancho
+                                  // de su texto; en pantallas grandes, ancho.
                                   child: SizedBox(
-                                    width: double.infinity,
-                                    height: 50,
+                                    width: _phone ? null : double.infinity,
+                                    height: _phone ? 42 : 50,
                                     child: FilledButton.icon(
                                       onPressed: () => edit(),
-                                      icon: const Icon(Icons.add_rounded),
-                                      label: const Text(
+                                      icon: Icon(
+                                        Icons.add_rounded,
+                                        size: _phone ? 20 : null,
+                                      ),
+                                      label: Text(
                                         'Añadir actividad',
                                         style: TextStyle(
-                                          fontSize: 15,
+                                          fontSize: _phone ? 14 : 15,
                                           fontWeight: FontWeight.w800,
                                         ),
                                       ),
@@ -506,9 +535,14 @@ class _AgendaTabState extends State<AgendaTab> with WidgetsBindingObserver {
                                           0xFF388A4A,
                                         ),
                                         foregroundColor: Colors.white,
+                                        padding: _phone
+                                            ? const EdgeInsets.symmetric(
+                                                horizontal: 26,
+                                              )
+                                            : null,
                                         shape: RoundedRectangleBorder(
                                           borderRadius: BorderRadius.circular(
-                                            18,
+                                            _phone ? 21 : 18,
                                           ),
                                         ),
                                       ),
@@ -530,7 +564,7 @@ class _AgendaTabState extends State<AgendaTab> with WidgetsBindingObserver {
   }
 
   Widget _buildDateSelector() => SizedBox(
-    height: 84,
+    height: _phone ? 64 : 84,
     child: Row(
       children: [
         IconButton(
@@ -547,7 +581,7 @@ class _AgendaTabState extends State<AgendaTab> with WidgetsBindingObserver {
             controller: _dateScrollController,
             scrollDirection: Axis.horizontal,
             itemCount: editionDayCount,
-            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            separatorBuilder: (_, _) => SizedBox(width: _phone ? 8 : 10),
             itemBuilder: (context, index) {
               final day = DateUtils.dateOnly(
                 editionStart.add(Duration(days: index)),
@@ -561,50 +595,55 @@ class _AgendaTabState extends State<AgendaTab> with WidgetsBindingObserver {
                 child: Material(
                   key: dateKey,
                   color: selected ? const Color(0xFF388A4A) : Colors.white,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(_phone ? 16 : 20),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(_phone ? 16 : 20),
                     onTap: () => setState(() => selectedDate = day),
                     child: Container(
-                      width: 106,
-                      height: 84,
-                      padding: const EdgeInsets.symmetric(
+                      width: _phone ? 82 : 106,
+                      height: _phone ? 64 : 84,
+                      padding: EdgeInsets.symmetric(
                         horizontal: 10,
-                        vertical: 8,
+                        vertical: _phone ? 6 : 8,
                       ),
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(_phone ? 16 : 20),
                         border: Border.all(
                           color: selected
                               ? const Color(0xFF388A4A)
                               : const Color(0xFFE7E0D2),
                         ),
                       ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            _weekdayLabel(day),
-                            style: TextStyle(
-                              color: selected
-                                  ? Colors.white
-                                  : const Color(0xFF62665C),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                      // Si el texto no cabe (letra grande del sistema), se
+                      // reduce en vez de desbordar la casilla.
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              _weekdayLabel(day),
+                              style: TextStyle(
+                                color: selected
+                                    ? Colors.white
+                                    : const Color(0xFF62665C),
+                                fontSize: _phone ? 11 : 12,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            '${day.day} ${_monthLabel(day)}',
-                            style: TextStyle(
-                              color: selected
-                                  ? Colors.white
-                                  : const Color(0xFF30352D),
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
+                            SizedBox(height: _phone ? 2 : 3),
+                            Text(
+                              '${day.day} ${_monthLabel(day)}',
+                              style: TextStyle(
+                                color: selected
+                                    ? Colors.white
+                                    : const Color(0xFF30352D),
+                                fontSize: _phone ? 13.5 : 15,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -634,161 +673,190 @@ class _AgendaTabState extends State<AgendaTab> with WidgetsBindingObserver {
     final categoryKey = activity['category'] as String? ?? 'other';
     final location = activity['location'] as String?;
     final endTime = activity['end_time'] as String?;
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: 58,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 18),
-              child: Text(
-                time,
-                style: const TextStyle(
-                  color: AppColors.mustard,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
+    final timeWidth = _phone ? 46.0 : 58.0;
+    final dotColumnWidth = _phone ? 20.0 : 24.0;
+    final dotTop = _phone ? 12.0 : 18.0;
+    final dotSize = _phone ? 10.0 : 13.0;
+    // La tarjeta marca el alto de la fila y la línea del timeline se dibuja
+    // detrás, hasta el final de la fila. (Antes se usaba IntrinsicHeight,
+    // que calcula el alto por adelantado y a veces se quedaba 1 px corto.)
+    return Stack(
+      children: [
+        if (!isLast)
+          Positioned(
+            left: timeWidth + dotColumnWidth / 2 - 1,
+            top: dotTop + dotSize + 3,
+            bottom: 0,
+            width: 2,
+            child: ColoredBox(
+              color: AppColors.onNightSoft.withValues(alpha: 0.35),
+            ),
+          ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: timeWidth,
+              child: Padding(
+                padding: EdgeInsets.only(top: _phone ? 10 : 18),
+                child: Text(
+                  time,
+                  style: TextStyle(
+                    color: AppColors.mustard,
+                    fontSize: _phone ? 11.5 : 13,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ),
-          ),
-          SizedBox(
-            width: 24,
-            child: Column(
-              children: [
-                const SizedBox(height: 18),
-                Container(
-                  width: 13,
-                  height: 13,
-                  decoration: BoxDecoration(
-                    color: AppColors.mustard,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 2),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.mustard.withValues(alpha: 0.55),
-                        blurRadius: 8,
-                        spreadRadius: 1,
-                      ),
-                    ],
-                  ),
-                ),
-                if (!isLast)
-                  Expanded(
-                    child: Container(
-                      width: 2,
-                      margin: const EdgeInsets.only(top: 3),
-                      color: AppColors.onNightSoft.withValues(alpha: 0.35),
+            SizedBox(
+              width: dotColumnWidth,
+              child: Column(
+                children: [
+                  SizedBox(height: dotTop),
+                  Container(
+                    width: dotSize,
+                    height: dotSize,
+                    decoration: BoxDecoration(
+                      color: AppColors.mustard,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 2),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.mustard.withValues(alpha: 0.55),
+                          blurRadius: 8,
+                          spreadRadius: 1,
+                        ),
+                      ],
                     ),
                   ),
-              ],
+                ],
+              ),
             ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: Card(
-                margin: EdgeInsets.zero,
-                elevation: 1,
-                shadowColor: const Color(0x1A352B18),
-                color: const Color(0xFDFEFCF6),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                  side: const BorderSide(color: Color(0xFFECE5D8)),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(13, 14, 8, 14),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color:
-                              _categoryColors[categoryKey] ??
-                              _categoryColors['other'],
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Text(
-                          _categoryEmojis[categoryKey] ?? '🎉',
-                          style: const TextStyle(fontSize: 23),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              activity['title'] as String,
-                              style: const TextStyle(
-                                color: Color(0xFF292D27),
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                              ),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(bottom: _phone ? 8 : 14),
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  elevation: 1,
+                  shadowColor: const Color(0x1A352B18),
+                  color: const Color(0xFDFEFCF6),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(_phone ? 14 : 20),
+                    side: const BorderSide(color: Color(0xFFECE5D8)),
+                  ),
+                  child: Padding(
+                    padding: _phone
+                        ? const EdgeInsets.fromLTRB(9, 7, 0, 7)
+                        : const EdgeInsets.fromLTRB(13, 14, 8, 14),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: _phone ? 34 : 48,
+                          height: _phone ? 34 : 48,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color:
+                                _categoryColors[categoryKey] ??
+                                _categoryColors['other'],
+                            borderRadius: BorderRadius.circular(
+                              _phone ? 11 : 16,
                             ),
-                            const SizedBox(height: 5),
-                            Text(
-                              location?.isNotEmpty == true
-                                  ? '📍 $location'
-                                  : agendaCategoryLabels[categoryKey] ??
-                                        'Actividad',
-                              style: const TextStyle(
-                                color: Color(0xFF73766D),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            if (endTime != null) ...[
-                              const SizedBox(height: 3),
+                          ),
+                          child: Text(
+                            _categoryEmojis[categoryKey] ?? '🎉',
+                            style: TextStyle(fontSize: _phone ? 16 : 23),
+                          ),
+                        ),
+                        SizedBox(width: _phone ? 9 : 12),
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
                               Text(
-                                'Hasta ${endTime.substring(0, 5)}',
-                                style: const TextStyle(
-                                  color: Color(0xFF85877F),
-                                  fontSize: 11,
+                                activity['title'] as String,
+                                style: TextStyle(
+                                  color: const Color(0xFF292D27),
+                                  fontSize: _phone ? 13.5 : 15,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
+                              SizedBox(height: _phone ? 2 : 5),
+                              Text(
+                                location?.isNotEmpty == true
+                                    ? '📍 $location'
+                                    : agendaCategoryLabels[categoryKey] ??
+                                          'Actividad',
+                                style: TextStyle(
+                                  color: const Color(0xFF73766D),
+                                  fontSize: _phone ? 11 : 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              if (endTime != null) ...[
+                                const SizedBox(height: 3),
+                                Text(
+                                  'Hasta ${endTime.substring(0, 5)}',
+                                  style: const TextStyle(
+                                    color: Color(0xFF85877F),
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
-                      ),
-                      if (canManage(activity))
-                        PopupMenuButton<String>(
-                          tooltip: 'Opciones de actividad',
-                          onSelected: (value) async {
-                            if (value == 'edit') {
-                              await edit(activity);
-                            } else {
-                              try {
-                                await repo.delete(activity['id'] as String);
-                                await load();
-                              } catch (e) {
-                                if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text(e.toString())),
-                                  );
+                        if (canManage(activity))
+                          PopupMenuButton<String>(
+                            tooltip: 'Opciones de actividad',
+                            // En el móvil, los tres puntos más discretos y
+                            // estrechos para dejar sitio al texto.
+                            iconSize: _phone ? 19 : null,
+                            style: _phone
+                                ? IconButton.styleFrom(
+                                    minimumSize: const Size(36, 36),
+                                    padding: EdgeInsets.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  )
+                                : null,
+                            onSelected: (value) async {
+                              if (value == 'edit') {
+                                await edit(activity);
+                              } else {
+                                try {
+                                  await repo.delete(activity['id'] as String);
+                                  await load();
+                                } catch (e) {
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text(e.toString())),
+                                    );
+                                  }
                                 }
                               }
-                            }
-                          },
-                          itemBuilder: (_) => const [
-                            PopupMenuItem(value: 'edit', child: Text('Editar')),
-                            PopupMenuItem(
-                              value: 'delete',
-                              child: Text('Eliminar'),
-                            ),
-                          ],
-                        ),
-                    ],
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(
+                                value: 'edit',
+                                child: Text('Editar'),
+                              ),
+                              PopupMenuItem(
+                                value: 'delete',
+                                child: Text('Eliminar'),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
 

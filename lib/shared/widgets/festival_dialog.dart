@@ -31,47 +31,69 @@ class FestivalDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // En el móvil todo el diálogo va más compacto.
+    final phone = MediaQuery.sizeOf(context).width < 600;
     return Dialog(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
       clipBehavior: Clip.antiAlias,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: phone ? 16 : 20,
+        vertical: 24,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(phone ? 24 : 28),
+      ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _header(),
+            _header(phone),
             if (content != null)
               Flexible(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 22, 24, 8),
+                  padding: phone
+                      ? const EdgeInsets.fromLTRB(18, 16, 18, 4)
+                      : const EdgeInsets.fromLTRB(24, 22, 24, 8),
                   child: DefaultTextStyle.merge(
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppColors.ink,
-                      fontSize: 15,
+                      fontSize: phone ? 14 : 15,
                       height: 1.4,
                     ),
                     // Los botones de fecha y hora de los formularios se
                     // ven como un campo más, no como un enlace suelto.
                     child: Theme(
                       data: theme.copyWith(
+                        // Campos algo más bajos en el móvil.
+                        inputDecorationTheme: phone
+                            ? theme.inputDecorationTheme.copyWith(
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 13,
+                                ),
+                              )
+                            : theme.inputDecorationTheme,
                         textButtonTheme: TextButtonThemeData(
                           style: TextButton.styleFrom(
                             foregroundColor: AppColors.greenDeep,
                             backgroundColor: AppColors.field,
-                            minimumSize: const Size(48, 52),
+                            minimumSize: Size(48, phone ? 46 : 52),
                             alignment: Alignment.centerLeft,
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: phone ? 12 : 14,
+                            ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
                               side: const BorderSide(
                                 color: AppColors.fieldBorder,
                               ),
                             ),
-                            textStyle: const TextStyle(
+                            textStyle: TextStyle(
+                              fontSize: phone ? 13.5 : null,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -84,7 +106,9 @@ class FestivalDialog extends StatelessWidget {
               ),
             if (actions.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 20, 20),
+                padding: phone
+                    ? const EdgeInsets.fromLTRB(12, 8, 16, 16)
+                    : const EdgeInsets.fromLTRB(16, 10, 20, 20),
                 child: OverflowBar(
                   alignment: MainAxisAlignment.end,
                   spacing: 10,
@@ -99,7 +123,7 @@ class FestivalDialog extends StatelessWidget {
     );
   }
 
-  Widget _header() => DecoratedBox(
+  Widget _header(bool phone) => DecoratedBox(
     decoration: BoxDecoration(
       gradient: LinearGradient(
         begin: Alignment.topLeft,
@@ -124,12 +148,14 @@ class FestivalDialog extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(22, 30, 22, 18),
+          padding: phone
+              ? const EdgeInsets.fromLTRB(18, 24, 18, 14)
+              : const EdgeInsets.fromLTRB(22, 30, 22, 18),
           child: Row(
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: phone ? 38 : 44,
+                height: phone ? 38 : 44,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: Colors.white.withValues(alpha: 0.18),
@@ -137,14 +163,14 @@ class FestivalDialog extends StatelessWidget {
                     color: Colors.white.withValues(alpha: 0.35),
                   ),
                 ),
-                child: Icon(icon, color: Colors.white, size: 22),
+                child: Icon(icon, color: Colors.white, size: phone ? 20 : 22),
               ),
-              const SizedBox(width: 14),
+              SizedBox(width: phone ? 12 : 14),
               Expanded(
                 child: DefaultTextStyle.merge(
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: Colors.white,
-                    fontSize: 20,
+                    fontSize: phone ? 18 : 20,
                     height: 1.15,
                     fontWeight: FontWeight.w900,
                     letterSpacing: -0.2,

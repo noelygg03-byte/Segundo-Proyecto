@@ -36,16 +36,27 @@ class EditionHeader extends StatelessWidget {
 
   static const toolbarHeight = 64.0;
 
+  /// En el móvil la cabecera es algo más baja.
+  static bool _isPhone(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < 600;
+
+  static double toolbarHeightOf(BuildContext context) =>
+      _isPhone(context) ? 56.0 : toolbarHeight;
+
   static double expandedHeightOf(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     // Lo justo para la etiqueta de sección, el título en una línea y el
     // recinto con las fechas, sin que la foto ocupe media pantalla.
-    final base = size.height < 600 ? 170.0 : 196.0;
+    final base = size.height < 600
+        ? 170.0
+        : _isPhone(context)
+        ? 172.0
+        : 196.0;
     return base + MediaQuery.paddingOf(context).top;
   }
 
   static double collapsedHeightOf(BuildContext context) =>
-      toolbarHeight + MediaQuery.paddingOf(context).top;
+      toolbarHeightOf(context) + MediaQuery.paddingOf(context).top;
 
   String get _title => edition['title'] as String? ?? 'Festival de Barrio';
 
@@ -70,6 +81,8 @@ class EditionHeader extends StatelessWidget {
     final topPad = MediaQuery.paddingOf(context).top;
     final width = MediaQuery.sizeOf(context).width;
     final wide = width >= 900;
+    final phone = _isPhone(context);
+    final toolbar = toolbarHeightOf(context);
 
     return ValueListenableBuilder<double>(
       valueListenable: scrollOffset,
@@ -140,7 +153,8 @@ class EditionHeader extends StatelessWidget {
                           offset: Offset(0, -16 * t),
                           child: _expandedInfo(
                             wide,
-                            maxH - topPad - toolbarHeight - 24,
+                            phone,
+                            maxH - topPad - toolbar - 24,
                           ),
                         ),
                       ),
@@ -151,7 +165,7 @@ class EditionHeader extends StatelessWidget {
                     top: topPad,
                     left: wide ? 16 : 8,
                     right: wide ? 16 : 8,
-                    height: toolbarHeight,
+                    height: toolbar,
                     child: Row(
                       children: [
                         HeaderIconButton(
@@ -159,18 +173,18 @@ class EditionHeader extends StatelessWidget {
                           tooltip: 'Volver',
                           onPressed: onBack,
                         ),
-                        const SizedBox(width: 12),
+                        SizedBox(width: phone ? 10 : 12),
                         Expanded(
                           child: Opacity(
                             opacity: ((t - 0.45) / 0.55).clamp(0.0, 1.0),
                             child: Transform.translate(
                               offset: Offset(0, 10 * (1 - t)),
-                              child: _compactTitle(),
+                              child: _compactTitle(phone),
                             ),
                           ),
                         ),
                         for (final action in actions) ...[
-                          const SizedBox(width: 8),
+                          SizedBox(width: phone ? 6 : 8),
                           action,
                         ],
                       ],
@@ -269,7 +283,7 @@ class EditionHeader extends StatelessWidget {
 
   /// [available] es el alto libre entre la barra superior y el borde
   /// inferior; según cuánto haya se muestra más o menos información.
-  Widget _expandedInfo(bool wide, double available) {
+  Widget _expandedInfo(bool wide, bool phone, double available) {
     final dates = _dateRange();
     final archived = edition['archived_at'] != null;
     final venue = edition['venue'] as String? ?? '';
@@ -297,7 +311,9 @@ class EditionHeader extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: Colors.white,
-            fontSize: wide ? 34 : (showPill ? 27 : 23),
+            fontSize: wide
+                ? 34
+                : (phone ? (showPill ? 24 : 21) : (showPill ? 27 : 23)),
             height: 1.05,
             letterSpacing: -0.5,
             fontWeight: FontWeight.w900,
@@ -312,15 +328,19 @@ class EditionHeader extends StatelessWidget {
                 child: _Meta(icon: Icons.place_outlined, text: venue),
               ),
             if (venue.isNotEmpty && dates.isNotEmpty) const SizedBox(width: 14),
+            // También flexible: en pantallas estrechas se recorta con «…»
+            // en vez de salirse por la derecha.
             if (dates.isNotEmpty)
-              _Meta(icon: Icons.event_outlined, text: dates),
+              Flexible(
+                child: _Meta(icon: Icons.event_outlined, text: dates),
+              ),
           ],
         ),
       ],
     );
   }
 
-  Widget _compactTitle() => Column(
+  Widget _compactTitle(bool phone) => Column(
     mainAxisAlignment: MainAxisAlignment.center,
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -328,9 +348,9 @@ class EditionHeader extends StatelessWidget {
         sectionLabel,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
+        style: TextStyle(
           color: Colors.white,
-          fontSize: 19,
+          fontSize: phone ? 17 : 19,
           height: 1.1,
           fontWeight: FontWeight.w900,
         ),
@@ -341,7 +361,7 @@ class EditionHeader extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
           color: Colors.white.withValues(alpha: 0.8),
-          fontSize: 12.5,
+          fontSize: phone ? 11.5 : 12.5,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -457,26 +477,29 @@ class HeaderGlassCircle extends StatelessWidget {
   final bool enabled;
 
   @override
-  Widget build(BuildContext context) => ClipOval(
-    child: BackdropFilter(
-      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: Colors.white.withValues(alpha: 0.18),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
-        ),
-        child: SizedBox.square(
-          dimension: 42,
-          child: Icon(
-            icon,
-            size: 21,
-            color: Colors.white.withValues(alpha: enabled ? 1 : 0.45),
+  Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    return ClipOval(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.white.withValues(alpha: 0.18),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+          ),
+          child: SizedBox.square(
+            dimension: phone ? 36 : 42,
+            child: Icon(
+              icon,
+              size: phone ? 19 : 21,
+              color: Colors.white.withValues(alpha: enabled ? 1 : 0.45),
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class HeaderIconButton extends StatelessWidget {
