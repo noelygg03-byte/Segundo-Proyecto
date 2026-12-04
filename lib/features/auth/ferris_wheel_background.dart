@@ -35,7 +35,21 @@ class FerrisWheelBackground extends StatefulWidget {
   /// horizontal. Llena la altura; si la pantalla es más ancha, se amplía
   /// un poco recortando solo cielo y camino, y lo que aún falte a los
   /// lados lo cubre el reflejo.
+  ///
+  /// En vertical (móvil) se ve un tramo de [_portraitWindow] píxeles de
+  /// ancho centrado en el logo: el logo queda más pequeño y se ven las
+  /// guirnaldas a los lados. Por debajo del logo el fondo lo completan el
+  /// cielo y la franja de puestos.
   static Rect imageRectFor(Size viewport) {
+    if (isPortrait(viewport)) {
+      final s = viewport.width / _portraitWindow;
+      return Rect.fromLTWH(
+        viewport.width / 2 - _logoCenterX * s,
+        0,
+        imageSize.width * s,
+        imageSize.height * s,
+      );
+    }
     final cover = math.max(
       viewport.width / imageSize.width,
       viewport.height / imageSize.height,
@@ -57,6 +71,22 @@ class FerrisWheelBackground extends StatefulWidget {
   /// En pantallas más estrechas que esto (ancho / alto) se añade la
   /// franja de puestos abajo.
   static const portraitAspect = 0.8;
+
+  static bool isPortrait(Size viewport) =>
+      viewport.width / viewport.height < portraitAspect;
+
+  /// Ancho de la ilustración que se ve en vertical.
+  static const _portraitWindow = 760.0;
+
+  /// Centro horizontal y borde inferior del logo en la ilustración.
+  static const _logoCenterX = 835.0;
+  static const _logoBottom = 253.0;
+
+  /// Dónde acaba el logo en pantalla (para colocar el formulario debajo).
+  static double logoBottomFor(Size viewport) {
+    final rect = imageRectFor(viewport);
+    return rect.top + _logoBottom * rect.height / imageSize.height;
+  }
 
   @override
   State<FerrisWheelBackground> createState() => _FerrisWheelBackgroundState();
@@ -148,12 +178,14 @@ class _ScenePainter extends CustomPainter {
     final rect = FerrisWheelBackground.imageRectFor(size);
     final s = rect.width / _imageSize.width;
     final scene = _Scene(image, t, animate);
+    final portrait = FerrisWheelBackground.isPortrait(size);
 
     if (rect.left <= 0) {
       canvas.save();
       canvas.translate(rect.left, rect.top);
       canvas.scale(s);
-      scene.paint(canvas, wheel: true);
+      // En vertical la noria va en la franja de puestos.
+      scene.paint(canvas, wheel: !portrait);
       canvas.restore();
     } else {
       // Pantalla más ancha que la ilustración: el centro (logo y camino)
@@ -182,8 +214,8 @@ class _ScenePainter extends CustomPainter {
       }
     }
 
-    if (size.width / size.height < FerrisWheelBackground.portraitAspect) {
-      scene.paintStallsBand(canvas, size);
+    if (portrait) {
+      scene.paintStallsBand(canvas, size, rect);
     }
   }
 
@@ -526,15 +558,22 @@ class _Scene {
   // izquierda con los de la derecha (y la noria), fundidos por el centro,
   // y la coloca abajo a todo el ancho.
 
-  // Se recortan los arbustos del borde inferior (de 885 a 941) para que
-  // la noria quede más abajo y no la tape la tarjeta del formulario.
-  static const _bandTop = 430.0;
+  // La franja empieza en el cielo, justo por encima de las copas de los
+  // árboles (y = 380) y por debajo de las nubes (y = 345). Abajo
+  // se recortan los arbustos del borde (de 885 a 941).
+  static const _bandTop = 355.0;
   static const _bandBottom = 885.0;
-  static const _leftPiece = Rect.fromLTRB(0, _bandTop, 760, _bandBottom);
-  static const _rightPiece = Rect.fromLTRB(1000, _bandTop, 1671, _bandBottom);
+  // Izquierda: carpa grande y puesto pequeño. Derecha: puesto pequeño,
+  // noria y carpa grande. Se juntan por una zona de árboles y hierba.
+  static const _leftPiece = Rect.fromLTRB(0, _bandTop, 680, _bandBottom);
+  static const _rightPiece = Rect.fromLTRB(1060, _bandTop, 1671, _bandBottom);
   static const _overlap = 60.0;
 
-  void paintStallsBand(Canvas canvas, Size size) {
+  /// Fila de la ilustración (cielo, por debajo del logo) que se prolonga
+  /// hacia abajo hasta la franja.
+  static const _skyRow = 560.0;
+
+  void paintStallsBand(Canvas canvas, Size size, Rect imageRect) {
     // El trozo derecho empieza donde acaba el izquierdo, menos el fundido.
     final shift = _leftPiece.right - _overlap - _rightPiece.left;
     final bandWidth = _rightPiece.right + shift;
@@ -542,25 +581,95 @@ class _Scene {
     final bandHeight = _leftPiece.height * scale;
     final bandRect = Rect.fromLTWH(
       0,
-      size.height - bandHeight,
+      (size.height - bandHeight).roundToDouble(),
       size.width,
       bandHeight,
     );
 
-    canvas.saveLayer(bandRect, Paint());
+    // Entre el logo y la franja solo hay cielo: la fila [_skyRow] de la
+    // ilustración se alarga hacia abajo (así no aparecen los árboles del
+    // centro de la ilustración por encima de los de la franja) y se funde
+    // con la primera fila de la franja.
+    final s = imageRect.height / _imageSize.height;
+    final skyTop = (imageRect.top + _skyRow * s).floorToDouble();
+    if (bandRect.top > skyTop) {
+      final gap = Rect.fromLTRB(0, skyTop, size.width, bandRect.top);
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTWH(0, _skyRow, _imageSize.width, 1),
+        Rect.fromLTRB(imageRect.left, skyTop, imageRect.right, bandRect.top),
+        _imagePaint,
+      );
+      canvas.saveLayer(gap, Paint());
+      _pieces(
+        canvas,
+        srcTop: _bandTop,
+        srcBottom: _bandTop + 1,
+        dest: gap,
+        shift: shift,
+        wheel: false,
+      );
+      canvas.drawRect(
+        gap,
+        Paint()
+          ..blendMode = BlendMode.dstIn
+          ..shader = ui.Gradient.linear(gap.topLeft, gap.bottomLeft, const [
+            Color(0x00000000),
+            Color(0xFF000000),
+          ]),
+      );
+      canvas.restore();
+    }
+
+    _pieces(
+      canvas,
+      srcTop: _bandTop,
+      srcBottom: _bandBottom,
+      dest: bandRect,
+      shift: shift,
+      wheel: true,
+    );
+  }
+
+  /// Dibuja las filas [srcTop]–[srcBottom] de los dos trozos, juntos y
+  /// fundidos, dentro de [dest] (a todo el ancho).
+  void _pieces(
+    Canvas canvas, {
+    required double srcTop,
+    required double srcBottom,
+    required Rect dest,
+    required double shift,
+    required bool wheel,
+  }) {
+    final left = Rect.fromLTRB(
+      _leftPiece.left,
+      srcTop,
+      _leftPiece.right,
+      srcBottom,
+    );
+    final right = Rect.fromLTRB(
+      _rightPiece.left,
+      srcTop,
+      _rightPiece.right,
+      srcBottom,
+    );
+    final sx = dest.width / (_rightPiece.right + shift);
+    final sy = dest.height / (srcBottom - srcTop);
+
+    canvas.saveLayer(dest, Paint());
     canvas.save();
-    canvas.translate(0, bandRect.top);
-    canvas.scale(scale);
-    canvas.translate(0, -_bandTop);
+    canvas.translate(dest.left, dest.top);
+    canvas.scale(sx, sy);
+    canvas.translate(0, -srcTop);
 
-    canvas.drawImageRect(image, _leftPiece, _leftPiece, _imagePaint);
+    canvas.drawImageRect(image, left, left, _imagePaint);
 
-    final rightDest = _rightPiece.shift(Offset(shift, 0));
+    final rightDest = right.shift(Offset(shift, 0));
     canvas.saveLayer(rightDest, Paint());
     canvas.save();
     canvas.translate(shift, 0);
-    canvas.drawImageRect(image, _rightPiece, _rightPiece, _imagePaint);
-    _wheel(canvas);
+    canvas.drawImageRect(image, right, right, _imagePaint);
+    if (wheel) _wheel(canvas);
     canvas.restore();
     // Fundido horizontal con el trozo izquierdo.
     canvas.drawRect(
@@ -575,18 +684,6 @@ class _Scene {
     );
     canvas.restore();
     canvas.restore();
-
-    // Fundido por arriba con el resto del fondo.
-    canvas.drawRect(
-      bandRect,
-      Paint()
-        ..blendMode = BlendMode.dstIn
-        ..shader = ui.Gradient.linear(
-          bandRect.topLeft,
-          Offset(0, bandRect.top + bandHeight * 0.22),
-          const [Color(0x00000000), Color(0xFF000000)],
-        ),
-    );
     canvas.restore();
   }
 }

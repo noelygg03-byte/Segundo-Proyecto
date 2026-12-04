@@ -217,15 +217,23 @@ class _AuthPageState extends State<AuthPage>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Justo debajo del logo de la ilustración (que acaba
-                    // al 27 % de la altura).
+                    // Justo debajo del logo de la ilustración (en
+                    // ordenador acaba al 27 % de la altura; en móvil se ve
+                    // más pequeño y se pregunta al fondo dónde acaba).
                     SizedBox(
-                      height:
-                          safeConstraints.maxHeight * (phone ? 0.285 : 0.34),
+                      height: phone
+                          ? FerrisWheelBackground.logoBottomFor(
+                                  constraints.biggest,
+                                ) -
+                                MediaQuery.paddingOf(context).top +
+                                14
+                          : safeConstraints.maxHeight * 0.34,
                     ),
                     Center(
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 460),
+                        constraints: BoxConstraints(
+                          maxWidth: phone ? 330 : 460,
+                        ),
                         child: SizedBox(
                           width: double.infinity,
                           child: _buildForm(
@@ -272,7 +280,7 @@ class _AuthPageState extends State<AuthPage>
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: const Color(0xFF10251D),
-                      fontSize: _phone ? 22 : (compact ? 25 : 28),
+                      fontSize: _phone ? 20 : (compact ? 25 : 28),
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -286,7 +294,7 @@ class _AuthPageState extends State<AuthPage>
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: const Color(0xFF101820),
-                fontSize: _phone ? 22 : (compact ? 25 : 28),
+                fontSize: _phone ? 20 : (compact ? 25 : 28),
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -415,7 +423,7 @@ class _AuthPageState extends State<AuthPage>
           const SizedBox(height: 8),
           SizedBox(
             width: double.infinity,
-            height: _phone ? 44 : 48,
+            height: _phone ? 42 : 48,
             child: FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xFF078849),
@@ -505,10 +513,10 @@ class _AuthPageState extends State<AuthPage>
         children: [
           Padding(
             padding: EdgeInsets.fromLTRB(
-              _phone ? 18 : (compact ? 20 : 32),
-              _phone ? 30 : (compact ? 36 : 44),
-              _phone ? 18 : (compact ? 20 : 32),
-              _phone ? 14 : (compact ? 20 : 32),
+              _phone ? 16 : (compact ? 20 : 32),
+              _phone ? 28 : (compact ? 36 : 44),
+              _phone ? 16 : (compact ? 20 : 32),
+              _phone ? 12 : (compact ? 20 : 32),
             ),
             child: form,
           ),
@@ -539,10 +547,7 @@ class _AuthPageState extends State<AuthPage>
       prefixIcon: Icon(icon),
       isDense: _phone,
       contentPadding: _phone
-          ? EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: _shortPhone ? 11 : 13,
-            )
+          ? EdgeInsets.symmetric(horizontal: 16, vertical: _shortPhone ? 9 : 11)
           : null,
     );
   }
