@@ -529,10 +529,7 @@ class _EditionWorkspaceState extends State<EditionWorkspace>
                     items: _destinations,
                     selectedIndex: _navigationIndex,
                     onSelected: _selectNavigation,
-                    profileName: _displayName.isNotEmpty
-                        ? _displayName
-                        : Supabase.instance.client.auth.currentUser?.email ??
-                              '',
+                    profileName: _profileInitialSource,
                     profileImageUrl: _avatarUrl,
                     onProfile: _showProfile,
                   ),
@@ -601,5 +598,13 @@ class _EditionWorkspaceState extends State<EditionWorkspace>
     items: _destinations,
     selectedIndex: _navigationIndex,
     onSelected: _selectNavigation,
+    onProfile: _showProfile,
+    profileName: _profileInitialSource,
+    profileImageUrl: _avatarUrl,
   );
+
+  /// Nombre (o, si no hay, correo) del que sale la inicial del perfil.
+  String get _profileInitialSource => _displayName.isNotEmpty
+      ? _displayName
+      : Supabase.instance.client.auth.currentUser?.email ?? '';
 }

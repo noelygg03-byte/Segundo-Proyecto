@@ -28,6 +28,9 @@ class FestivalNavBar extends StatelessWidget {
     required this.selectedIndex,
     required this.onSelected,
     this.direction = Axis.horizontal,
+    this.onProfile,
+    this.profileName = '',
+    this.profileImageUrl,
     super.key,
   });
 
@@ -38,10 +41,18 @@ class FestivalNavBar extends StatelessWidget {
   final ValueChanged<int> onSelected;
   final Axis direction;
 
+  /// Si se da, la barra horizontal termina con el perfil (foto o inicial),
+  /// como Instagram. No es un destino: abre «Mi perfil».
+  final VoidCallback? onProfile;
+  final String profileName;
+  final String? profileImageUrl;
+
+  bool get _hasProfile => _horizontal && onProfile != null;
+
   static const barHeight = 68.0;
 
-  /// En el móvil la barra es más fina.
-  static const phoneBarHeight = 56.0;
+  /// En el móvil la barra es más fina, como la de Instagram.
+  static const phoneBarHeight = 50.0;
   static const railWidth = 88.0;
   static const railSlot = 72.0;
   static const _inset = 6.0;
@@ -97,7 +108,7 @@ class FestivalNavBar extends StatelessWidget {
                       height: height,
                       child: LayoutBuilder(
                         builder: (context, c) => _content(
-                          c.maxWidth / items.length,
+                          c.maxWidth / (items.length + (_hasProfile ? 1 : 0)),
                           reduceMotion,
                           height,
                           phone,
@@ -126,7 +137,7 @@ class FestivalNavBar extends StatelessWidget {
 
   Widget _content(double slot, bool reduceMotion, double height, bool phone) {
     final index = selectedIndex;
-    final inset = phone ? 5.0 : _inset;
+    final inset = phone ? 4.0 : _inset;
     return Stack(
       children: [
         if (index != null)
@@ -159,9 +170,86 @@ class FestivalNavBar extends StatelessWidget {
                   },
                 ),
               ),
+            if (_hasProfile)
+              SizedBox(
+                width: slot,
+                height: height,
+                child: _ProfileButton(
+                  name: profileName,
+                  imageUrl: profileImageUrl,
+                  size: phone ? 28 : 30,
+                  onTap: onProfile!,
+                ),
+              ),
           ],
         ),
       ],
+    );
+  }
+}
+
+/// Último hueco de la barra: la foto de perfil (o la inicial) en un
+/// círculo, que abre «Mi perfil».
+class _ProfileButton extends StatelessWidget {
+  const _ProfileButton({
+    required this.name,
+    required this.imageUrl,
+    required this.size,
+    required this.onTap,
+  });
+
+  final String name;
+  final String? imageUrl;
+  final double size;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final trimmed = name.trim();
+    final initial = trimmed.isEmpty
+        ? '?'
+        : String.fromCharCode(trimmed.runes.first).toUpperCase();
+    return Tooltip(
+      message: 'Mi perfil',
+      child: Semantics(
+        button: true,
+        label: 'Mi perfil',
+        excludeSemantics: true,
+        child: InkResponse(
+          onTap: onTap,
+          containedInkWell: true,
+          highlightShape: BoxShape.rectangle,
+          borderRadius: BorderRadius.circular(22),
+          splashColor: AppColors.mint.withValues(alpha: 0.5),
+          child: Center(
+            child: Container(
+              width: size,
+              height: size,
+              padding: const EdgeInsets.all(1.5),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.inkSoft, width: 1.5),
+              ),
+              child: CircleAvatar(
+                backgroundColor: const Color(0xFFE7F2DF),
+                foregroundImage: imageUrl == null
+                    ? null
+                    : NetworkImage(imageUrl!),
+                // Si la foto falla, queda la inicial debajo.
+                onForegroundImageError: imageUrl == null ? null : (_, _) {},
+                child: Text(
+                  initial,
+                  style: TextStyle(
+                    color: AppColors.greenDeep,
+                    fontSize: size * 0.42,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
