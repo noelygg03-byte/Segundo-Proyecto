@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -658,22 +660,49 @@ class _ExpensesTabState extends State<ExpensesTab> {
                       ),
                     ),
                     if (canEdit)
-                      FilledButton.icon(
-                        onPressed: actionBusy ? null : create,
-                        style: phone
-                            ? FilledButton.styleFrom(
-                                minimumSize: const Size(0, 38),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
+                      // Mismo tamaño que «Añadir actividad»; en el móvil,
+                      // nunca más ancho de lo que deja libre el título.
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: phone
+                              ? math.max(
+                                  0,
+                                  MediaQuery.sizeOf(context).width -
+                                      2 * pad -
+                                      96,
+                                )
+                              : double.infinity,
+                        ),
+                        child: SizedBox(
+                          height: phone ? 42 : 48,
+                          child: FilledButton.icon(
+                            onPressed: actionBusy ? null : create,
+                            style: FilledButton.styleFrom(
+                              minimumSize: Size(0, phone ? 42 : 48),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: phone ? 26 : 28,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  phone ? 21 : 24,
                                 ),
-                                textStyle: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              )
-                            : null,
-                        icon: Icon(Icons.add, size: phone ? 19 : null),
-                        label: const Text('Añadir gasto'),
+                              ),
+                              textStyle: TextStyle(
+                                fontSize: phone ? 14 : 15,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            icon: Icon(
+                              Icons.add_rounded,
+                              size: phone ? 20 : 22,
+                            ),
+                            label: const Text(
+                              'Añadir gasto',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
                       ),
                   ],
                 ),
@@ -738,9 +767,7 @@ class _ExpensesTabState extends State<ExpensesTab> {
                                     horizontal: 18,
                                     vertical: 8,
                                   ),
-                            visualDensity: phone
-                                ? VisualDensity.compact
-                                : null,
+                            visualDensity: phone ? VisualDensity.compact : null,
                             horizontalTitleGap: phone ? 10 : null,
                             minLeadingWidth: phone ? 34 : null,
                             onTap: () => Navigator.of(context).push(
@@ -1073,36 +1100,45 @@ class _ExpensesTabState extends State<ExpensesTab> {
             ],
           ),
           SizedBox(height: phone ? 10 : 14),
-          SizedBox(
-            height: phone ? 42 : 50,
-            child: FilledButton.icon(
-              onPressed: checkoutExpenseId != null
-                  ? null
-                  : () => _openCheckout(item.expense),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.greenDeep,
-                foregroundColor: Colors.white,
-                textStyle: phone
-                    ? const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
+          // Mismo tamaño que el resto de botones: píldora centrada del
+          // ancho de su texto.
+          Center(
+            child: SizedBox(
+              height: phone ? 42 : 48,
+              child: FilledButton.icon(
+                onPressed: checkoutExpenseId != null
+                    ? null
+                    : () => _openCheckout(item.expense),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.greenDeep,
+                  foregroundColor: Colors.white,
+                  minimumSize: Size(0, phone ? 42 : 48),
+                  padding: EdgeInsets.symmetric(horizontal: phone ? 26 : 28),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(phone ? 21 : 24),
+                  ),
+                  textStyle: TextStyle(
+                    fontSize: phone ? 14 : 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                icon: busy
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
                       )
-                    : null,
-              ),
-              icon: busy
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : Icon(Icons.credit_card_rounded, size: phone ? 18 : null),
-              label: Text(
-                busy
-                    ? 'Abriendo Stripe...'
-                    : 'Pagar ${euro(item.share)} con Stripe',
+                    : Icon(Icons.credit_card_rounded, size: phone ? 20 : 22),
+                label: Text(
+                  busy
+                      ? 'Abriendo Stripe...'
+                      : 'Pagar ${euro(item.share)} con Stripe',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
           ),

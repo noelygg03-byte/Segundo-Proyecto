@@ -478,19 +478,21 @@ class _EditionsPageState extends State<EditionsPage> {
                                                   ),
                                                 const SizedBox(height: 4),
                                                 if (!archived)
+                                                  // Mismo tamaño que «Añadir
+                                                  // actividad»: píldora del ancho
+                                                  // de su texto.
                                                   Center(
                                                     child: SizedBox(
-                                                      width: compact
-                                                          ? 196
-                                                          : 300,
-                                                      height: 48,
+                                                      height: compact ? 42 : 48,
                                                       child: FilledButton.icon(
                                                         onPressed: actionBusy
                                                             ? null
                                                             : create,
-                                                        icon: const Icon(
+                                                        icon: Icon(
                                                           Icons.add_rounded,
-                                                          size: 24,
+                                                          size: compact
+                                                              ? 20
+                                                              : 22,
                                                         ),
                                                         label: const Text(
                                                           'Nueva edición',
@@ -502,17 +504,26 @@ class _EditionsPageState extends State<EditionsPage> {
                                                               ),
                                                           foregroundColor:
                                                               Colors.white,
-                                                          textStyle:
-                                                              const TextStyle(
-                                                                fontSize: 16,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w700,
+                                                          textStyle: TextStyle(
+                                                            fontSize: compact
+                                                                ? 14
+                                                                : 15,
+                                                            fontWeight:
+                                                                FontWeight.w800,
+                                                          ),
+                                                          padding:
+                                                              EdgeInsets.symmetric(
+                                                                horizontal:
+                                                                    compact
+                                                                    ? 26
+                                                                    : 28,
                                                               ),
                                                           shape: RoundedRectangleBorder(
                                                             borderRadius:
                                                                 BorderRadius.circular(
-                                                                  40,
+                                                                  compact
+                                                                      ? 21
+                                                                      : 24,
                                                                 ),
                                                           ),
                                                         ),

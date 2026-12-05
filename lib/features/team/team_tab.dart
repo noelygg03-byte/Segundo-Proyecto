@@ -126,6 +126,9 @@ class _InvitationDetail extends StatelessWidget {
 }
 
 class _TeamTabState extends State<TeamTab> {
+  /// En el móvil todo va algo más compacto, como en Agenda y Gastos.
+  bool get _phone => MediaQuery.sizeOf(context).width < 600;
+
   late final db = Supabase.instance.client;
   late final String id = widget.edition['id'];
   List<Map<String, dynamic>> members = [], invites = [];
@@ -377,30 +380,38 @@ class _TeamTabState extends State<TeamTab> {
         ? Icons.edit_rounded
         : Icons.visibility_rounded;
     final initial = String.fromCharCode(displayName.runes.first).toUpperCase();
+    final phone = _phone;
+    // Pantalla muy estrecha: sin la etiqueta de color (el permiso ya se lee
+    // debajo del nombre).
+    final tiny = MediaQuery.sizeOf(context).width < 300;
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: EdgeInsets.only(bottom: phone ? 8 : 10),
       color: const Color(0xFFFFFEFA),
       elevation: 1,
       shadowColor: Colors.black.withValues(alpha: .06),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(phone ? 16 : 18),
+      ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+        padding: phone
+            ? const EdgeInsets.fromLTRB(10, 7, 2, 7)
+            : const EdgeInsets.fromLTRB(12, 10, 6, 10),
         child: Row(
           children: [
             CircleAvatar(
-              radius: 23,
+              radius: phone ? 18 : 23,
               backgroundColor: roleBackground,
               child: Text(
                 initial,
                 style: TextStyle(
                   color: roleColor,
-                  fontSize: 19,
+                  fontSize: phone ? 15 : 19,
                   fontWeight: FontWeight.w800,
                 ),
               ),
             ),
-            const SizedBox(width: 12),
+            SizedBox(width: phone ? 10 : 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -410,22 +421,26 @@ class _TeamTabState extends State<TeamTab> {
                     displayName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Color(0xFF27362B),
-                      fontSize: 15,
+                    style: TextStyle(
+                      color: const Color(0xFF27362B),
+                      fontSize: phone ? 14 : 15,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  SizedBox(height: phone ? 2 : 4),
                   Row(
                     children: [
-                      Icon(roleIcon, size: 15, color: roleColor),
+                      Icon(roleIcon, size: phone ? 13 : 15, color: roleColor),
                       const SizedBox(width: 5),
-                      Text(
-                        roleLabel,
-                        style: const TextStyle(
-                          color: Color(0xFF737B70),
-                          fontSize: 12,
+                      Flexible(
+                        child: Text(
+                          roleLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: const Color(0xFF737B70),
+                            fontSize: phone ? 11.5 : 12,
+                          ),
                         ),
                       ),
                     ],
@@ -433,32 +448,37 @@ class _TeamTabState extends State<TeamTab> {
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-              decoration: BoxDecoration(
-                color: roleBackground,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                roleLabel,
-                style: TextStyle(
-                  color: roleColor,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
+            if (!tiny) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: phone
+                    ? const EdgeInsets.symmetric(horizontal: 9, vertical: 5)
+                    : const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                decoration: BoxDecoration(
+                  color: roleBackground,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  roleLabel,
+                  style: TextStyle(
+                    color: roleColor,
+                    fontSize: phone ? 10.5 : 11,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-            ),
+            ],
             if (owner && member['role'] != 'owner')
               SizedBox(
-                width: 40,
-                height: 40,
+                width: phone ? 36 : 40,
+                height: phone ? 36 : 40,
                 child: PopupMenuButton<String>(
                   tooltip: 'Cambiar permiso',
                   padding: EdgeInsets.zero,
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.more_vert_rounded,
-                    color: Color(0xFF667268),
+                    size: phone ? 19 : null,
+                    color: const Color(0xFF667268),
                   ),
                   onSelected: (value) async {
                     if (actionBusy) return;
@@ -504,13 +524,14 @@ class _TeamTabState extends State<TeamTab> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final horizontalPadding = constraints.maxWidth >= 900 ? 28.0 : 16.0;
+      final phone = _phone;
       return Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 980),
           child: ListView(
             padding: EdgeInsets.fromLTRB(
               horizontalPadding,
-              18 + WorkspaceInsets.topOf(context),
+              (phone ? 14 : 18) + WorkspaceInsets.topOf(context),
               horizontalPadding,
               28 + WorkspaceInsets.bottomOf(context),
             ),
@@ -518,20 +539,20 @@ class _TeamTabState extends State<TeamTab> {
               Row(
                 children: [
                   Container(
-                    width: 48,
-                    height: 48,
+                    width: phone ? 40 : 48,
+                    height: phone ? 40 : 48,
                     decoration: BoxDecoration(
                       color: const Color(0xFFE7F2DF),
-                      borderRadius: BorderRadius.circular(15),
+                      borderRadius: BorderRadius.circular(phone ? 13 : 15),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.groups_rounded,
-                      color: Color(0xFF2F8051),
-                      size: 27,
+                      color: const Color(0xFF2F8051),
+                      size: phone ? 22 : 27,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  const Expanded(
+                  SizedBox(width: phone ? 10 : 12),
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -539,7 +560,7 @@ class _TeamTabState extends State<TeamTab> {
                           'Equipo',
                           style: TextStyle(
                             color: AppColors.onNight,
-                            fontSize: 24,
+                            fontSize: phone ? 21 : 24,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -549,40 +570,63 @@ class _TeamTabState extends State<TeamTab> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: AppColors.onNightSoft,
-                            fontSize: 12,
+                            fontSize: phone ? 11.5 : 12,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  if (owner) ...[
-                    const SizedBox(width: 8),
-                    FilledButton.icon(
+                  if (owner && constraints.maxWidth < 300) ...[
+                    // Pantalla muy estrecha: solo el icono, para que quepa
+                    // junto al título.
+                    const SizedBox(width: 6),
+                    IconButton.filled(
+                      tooltip: 'Invitar',
                       onPressed: actionBusy ? null : invite,
-                      style: FilledButton.styleFrom(
+                      style: IconButton.styleFrom(
                         backgroundColor: const Color(0xFF2F8051),
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 13,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
                       ),
                       icon: const Icon(
                         Icons.person_add_alt_1_rounded,
                         size: 19,
                       ),
-                      label: const Text(
-                        'Invitar',
-                        style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ] else if (owner) ...[
+                    const SizedBox(width: 8),
+                    // Mismo tamaño que «Añadir actividad».
+                    SizedBox(
+                      height: phone ? 42 : 48,
+                      child: FilledButton.icon(
+                        onPressed: actionBusy ? null : invite,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF2F8051),
+                          foregroundColor: Colors.white,
+                          minimumSize: Size(0, phone ? 42 : 48),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: phone ? 26 : 28,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(
+                              phone ? 21 : 24,
+                            ),
+                          ),
+                          textStyle: TextStyle(fontSize: phone ? 14 : 15),
+                        ),
+                        icon: Icon(
+                          Icons.person_add_alt_1_rounded,
+                          size: phone ? 20 : 22,
+                        ),
+                        label: const Text(
+                          'Invitar',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
                       ),
                     ),
                   ],
                 ],
               ),
-              const SizedBox(height: 18),
+              SizedBox(height: phone ? 14 : 18),
               if (loading)
                 const SkeletonList(count: 3)
               else
@@ -594,20 +638,24 @@ class _TeamTabState extends State<TeamTab> {
                 ),
               if (!loading && widget.role == 'owner') ...[
                 const SizedBox(height: 8),
-                const Row(
+                Row(
                   children: [
                     Icon(
                       Icons.mail_outline_rounded,
                       color: AppColors.mustard,
-                      size: 19,
+                      size: phone ? 17 : 19,
                     ),
-                    SizedBox(width: 8),
-                    Text(
-                      'Invitaciones',
-                      style: TextStyle(
-                        color: AppColors.onNight,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Invitaciones',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppColors.onNight,
+                          fontSize: phone ? 14.5 : 16,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
@@ -624,30 +672,35 @@ class _TeamTabState extends State<TeamTab> {
                       ? 'Caducada'
                       : 'Pendiente';
                   return Card(
-                    margin: const EdgeInsets.only(bottom: 10),
+                    margin: EdgeInsets.only(bottom: phone ? 8 : 10),
                     color: const Color(0xFFFFFEFA),
                     elevation: 1,
                     shadowColor: Colors.black.withValues(alpha: .06),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(17),
+                      borderRadius: BorderRadius.circular(phone ? 16 : 17),
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
+                      padding: phone
+                          ? const EdgeInsets.fromLTRB(10, 6, 2, 6)
+                          : const EdgeInsets.fromLTRB(12, 8, 6, 8),
                       child: Row(
                         children: [
                           Container(
-                            width: 42,
-                            height: 42,
+                            width: phone ? 36 : 42,
+                            height: phone ? 36 : 42,
                             decoration: BoxDecoration(
                               color: const Color(0xFFEAF1E6),
-                              borderRadius: BorderRadius.circular(13),
+                              borderRadius: BorderRadius.circular(
+                                phone ? 11 : 13,
+                              ),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.mail_outline_rounded,
-                              color: Color(0xFF587A60),
+                              size: phone ? 19 : null,
+                              color: const Color(0xFF587A60),
                             ),
                           ),
-                          const SizedBox(width: 11),
+                          SizedBox(width: phone ? 10 : 11),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -656,18 +709,20 @@ class _TeamTabState extends State<TeamTab> {
                                   invite['email'],
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Color(0xFF27362B),
-                                    fontSize: 14,
+                                  style: TextStyle(
+                                    color: const Color(0xFF27362B),
+                                    fontSize: phone ? 13.5 : 14,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                const SizedBox(height: 3),
+                                SizedBox(height: phone ? 2 : 3),
                                 Text(
                                   '$status · ${invite['role']}',
-                                  style: const TextStyle(
-                                    color: Color(0xFF737B70),
-                                    fontSize: 12,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: const Color(0xFF737B70),
+                                    fontSize: phone ? 11.5 : 12,
                                   ),
                                 ),
                               ],
@@ -677,6 +732,15 @@ class _TeamTabState extends State<TeamTab> {
                             invite['revoked_at'] == null
                                 ? IconButton(
                                     tooltip: 'Revocar',
+                                    iconSize: phone ? 20 : null,
+                                    style: phone
+                                        ? IconButton.styleFrom(
+                                            minimumSize: const Size(36, 36),
+                                            padding: EdgeInsets.zero,
+                                            tapTargetSize: MaterialTapTargetSize
+                                                .shrinkWrap,
+                                          )
+                                        : null,
                                     icon: const Icon(Icons.block_outlined),
                                     onPressed: actionBusy
                                         ? null
@@ -714,6 +778,15 @@ class _TeamTabState extends State<TeamTab> {
                                   )
                                 : IconButton(
                                     tooltip: 'Borrar invitación revocada',
+                                    iconSize: phone ? 20 : null,
+                                    style: phone
+                                        ? IconButton.styleFrom(
+                                            minimumSize: const Size(36, 36),
+                                            padding: EdgeInsets.zero,
+                                            tapTargetSize: MaterialTapTargetSize
+                                                .shrinkWrap,
+                                          )
+                                        : null,
                                     icon: const Icon(Icons.delete_outline),
                                     onPressed: actionBusy
                                         ? null

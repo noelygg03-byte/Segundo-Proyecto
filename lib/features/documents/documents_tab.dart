@@ -573,19 +573,18 @@ class _DocumentsTabState extends State<DocumentsTab> {
                           // Mismo botón que «Añadir actividad»: en el móvil,
                           // píldora del ancho de su texto.
                           child: SizedBox(
-                            width: phone ? null : double.infinity,
-                            height: phone ? 42 : 50,
+                            height: phone ? 42 : 48,
                             child: FilledButton.icon(
                               onPressed: uploading ? null : upload,
                               style: FilledButton.styleFrom(
                                 backgroundColor: const Color(0xFF388A4A),
                                 foregroundColor: Colors.white,
-                                padding: phone
-                                    ? const EdgeInsets.symmetric(horizontal: 26)
-                                    : null,
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: phone ? 26 : 28,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(
-                                    phone ? 21 : 18,
+                                    phone ? 21 : 24,
                                   ),
                                 ),
                                 textStyle: TextStyle(
@@ -604,7 +603,7 @@ class _DocumentsTabState extends State<DocumentsTab> {
                                     )
                                   : Icon(
                                       Icons.upload_file_rounded,
-                                      size: phone ? 20 : null,
+                                      size: phone ? 20 : 22,
                                     ),
                               label: Text(
                                 uploading

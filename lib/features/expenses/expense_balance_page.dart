@@ -307,6 +307,7 @@ class _ExpenseBalancePageState extends State<ExpenseBalancePage> {
         : euro(row.balanceCents);
     final currentUserId = Supabase.instance.client.auth.currentUser?.id;
     final canPay = negative && row.userId == currentUserId;
+    final phone = MediaQuery.sizeOf(context).width < 600;
 
     return Card(
       color: Colors.white,
@@ -368,21 +369,36 @@ class _ExpenseBalancePageState extends State<ExpenseBalancePage> {
             ),
             if (canPay) ...[
               const SizedBox(height: 12),
+              // Mismo tamaño que el resto de botones: píldora centrada del
+              // ancho de su texto (42 de alto en el móvil, 48 si no).
               SizedBox(
-                width: double.infinity,
+                height: phone ? 42 : 48,
                 child: FilledButton.icon(
                   onPressed: checkoutBusy ? null : _openCheckout,
+                  style: FilledButton.styleFrom(
+                    minimumSize: Size(0, phone ? 42 : 48),
+                    padding: EdgeInsets.symmetric(horizontal: phone ? 26 : 28),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(phone ? 21 : 24),
+                    ),
+                    textStyle: TextStyle(
+                      fontSize: phone ? 14 : 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                   icon: checkoutBusy
                       ? const SizedBox(
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.credit_card_rounded),
+                      : Icon(Icons.credit_card_rounded, size: phone ? 20 : 22),
                   label: Text(
                     checkoutBusy
                         ? 'Abriendo Stripe...'
                         : 'Pagar ${euro(-row.balanceCents)} con Stripe',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ),

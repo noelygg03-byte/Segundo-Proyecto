@@ -512,16 +512,16 @@ class _AgendaTabState extends State<AgendaTab> with WidgetsBindingObserver {
                                   constraints: const BoxConstraints(
                                     maxWidth: 360,
                                   ),
-                                  // En el móvil, botón tipo píldora del ancho
-                                  // de su texto; en pantallas grandes, ancho.
+                                  // Píldora del ancho de su texto: 42 de alto
+                                  // en el móvil y 48 en pantallas grandes
+                                  // (la misma medida que el resto de botones).
                                   child: SizedBox(
-                                    width: _phone ? null : double.infinity,
-                                    height: _phone ? 42 : 50,
+                                    height: _phone ? 42 : 48,
                                     child: FilledButton.icon(
                                       onPressed: () => edit(),
                                       icon: Icon(
                                         Icons.add_rounded,
-                                        size: _phone ? 20 : null,
+                                        size: _phone ? 20 : 22,
                                       ),
                                       label: Text(
                                         'Añadir actividad',
@@ -535,14 +535,12 @@ class _AgendaTabState extends State<AgendaTab> with WidgetsBindingObserver {
                                           0xFF388A4A,
                                         ),
                                         foregroundColor: Colors.white,
-                                        padding: _phone
-                                            ? const EdgeInsets.symmetric(
-                                                horizontal: 26,
-                                              )
-                                            : null,
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: _phone ? 26 : 28,
+                                        ),
                                         shape: RoundedRectangleBorder(
                                           borderRadius: BorderRadius.circular(
-                                            _phone ? 21 : 18,
+                                            _phone ? 21 : 24,
                                           ),
                                         ),
                                       ),

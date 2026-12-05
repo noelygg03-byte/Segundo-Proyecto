@@ -78,8 +78,10 @@ void main() {
         matching: find.byType(FilledButton),
       );
       final createButtonSize = tester.getSize(createButton);
-      expect(createButtonSize.height, 48);
-      expect(createButtonSize.width, size.width <= 480 ? 196 : 300);
+      // Píldora del ancho de su texto, como «Añadir actividad»: 42 de alto
+      // en el móvil y 48 en pantallas grandes.
+      expect(createButtonSize.height, size.width <= 480 ? 42 : 48);
+      expect(createButtonSize.width, lessThan(size.width - 40));
       final scrollable = tester.state<ScrollableState>(find.byType(Scrollable));
       if (size.width == 1450 && size.height == 768) {
         expect(scrollable.position.maxScrollExtent, 0);

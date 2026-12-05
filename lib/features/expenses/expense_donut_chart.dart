@@ -185,7 +185,9 @@ class ExpenseDonutCard extends StatelessWidget {
                 ],
               ),
               SizedBox(height: phone ? 10 : 12),
-              if (phone)
+              // Leyenda al lado del anillo; en pantallas muy estrechas no
+              // cabe y va debajo.
+              if (phone && constraints.maxWidth >= 240)
                 Row(
                   children: [
                     donut,
@@ -372,53 +374,55 @@ class _LegendRow extends StatelessWidget {
               padding: compact
                   ? const EdgeInsets.symmetric(horizontal: 6, vertical: 5)
                   : const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-              child: compact ? _compactRow(percent) : Row(
-                children: [
-                  Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: slice.color,
-                      shape: BoxShape.circle,
+              child: compact
+                  ? _compactRow(percent)
+                  : Row(
+                      children: [
+                        Container(
+                          width: 12,
+                          height: 12,
+                          decoration: BoxDecoration(
+                            color: slice.color,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            slice.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.ink,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          euro(slice.cents),
+                          style: const TextStyle(
+                            color: AppColors.ink,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        SizedBox(
+                          width: 46,
+                          child: Text(
+                            '$percent %',
+                            textAlign: TextAlign.end,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: const TextStyle(
+                              color: AppColors.inkSoft,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      slice.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.ink,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    euro(slice.cents),
-                    style: const TextStyle(
-                      color: AppColors.ink,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  SizedBox(
-                    width: 46,
-                    child: Text(
-                      '$percent %',
-                      textAlign: TextAlign.end,
-                      maxLines: 1,
-                      softWrap: false,
-                      style: const TextStyle(
-                        color: AppColors.inkSoft,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
             ),
           ),
         ),
@@ -449,30 +453,28 @@ class _LegendRow extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 1),
-            Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    euro(slice.cents),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+            // Importe y porcentaje en un solo texto: si no cabe, se
+            // recorta con «…» en vez de salirse.
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: euro(slice.cents)),
+                  TextSpan(
+                    text: '  ·  $percent %',
                     style: const TextStyle(
-                      color: AppColors.ink,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
+                      color: AppColors.inkSoft,
+                      fontSize: 11,
                     ),
                   ),
-                ),
-                Text(
-                  '  ·  $percent %',
-                  maxLines: 1,
-                  style: const TextStyle(
-                    color: AppColors.inkSoft,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
+                ],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: AppColors.ink,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
         ),
