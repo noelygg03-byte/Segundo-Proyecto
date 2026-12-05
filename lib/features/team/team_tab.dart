@@ -129,6 +129,16 @@ class _TeamTabState extends State<TeamTab> {
   /// En el móvil todo va algo más compacto, como en Agenda y Gastos.
   bool get _phone => MediaQuery.sizeOf(context).width < 600;
 
+  /// En el móvil las tarjetas de miembros e invitaciones llevan un poco de
+  /// aire a los lados. En pantallas grandes ocupan el ancho de la sección,
+  /// que ya va centrada y más estrecha (ver [build]).
+  Widget _narrowCard(Widget card) => _phone
+      ? Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: card,
+        )
+      : card;
+
   late final db = Supabase.instance.client;
   late final String id = widget.edition['id'];
   List<Map<String, dynamic>> members = [], invites = [];
@@ -381,9 +391,6 @@ class _TeamTabState extends State<TeamTab> {
         : Icons.visibility_rounded;
     final initial = String.fromCharCode(displayName.runes.first).toUpperCase();
     final phone = _phone;
-    // Pantalla muy estrecha: sin la etiqueta de color (el permiso ya se lee
-    // debajo del nombre).
-    final tiny = MediaQuery.sizeOf(context).width < 300;
 
     return Card(
       margin: EdgeInsets.only(bottom: phone ? 8 : 10),
@@ -395,12 +402,12 @@ class _TeamTabState extends State<TeamTab> {
       ),
       child: Padding(
         padding: phone
-            ? const EdgeInsets.fromLTRB(10, 7, 2, 7)
-            : const EdgeInsets.fromLTRB(12, 10, 6, 10),
+            ? const EdgeInsets.fromLTRB(10, 5, 2, 5)
+            : const EdgeInsets.fromLTRB(12, 7, 6, 7),
         child: Row(
           children: [
             CircleAvatar(
-              radius: phone ? 18 : 23,
+              radius: phone ? 18 : 21,
               backgroundColor: roleBackground,
               child: Text(
                 initial,
@@ -448,26 +455,7 @@ class _TeamTabState extends State<TeamTab> {
                 ],
               ),
             ),
-            if (!tiny) ...[
-              const SizedBox(width: 8),
-              Container(
-                padding: phone
-                    ? const EdgeInsets.symmetric(horizontal: 9, vertical: 5)
-                    : const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-                decoration: BoxDecoration(
-                  color: roleBackground,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  roleLabel,
-                  style: TextStyle(
-                    color: roleColor,
-                    fontSize: phone ? 10.5 : 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
+            // El permiso se lee debajo del nombre; a la derecha solo el menú.
             if (owner && member['role'] != 'owner')
               SizedBox(
                 width: phone ? 36 : 40,
@@ -527,7 +515,9 @@ class _TeamTabState extends State<TeamTab> {
       final phone = _phone;
       return Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 980),
+          // Sección centrada y no muy ancha: en el ordenador el título, el
+          // botón «Invitar» y las tarjetas quedan alineados entre sí.
+          constraints: const BoxConstraints(maxWidth: 760),
           child: ListView(
             padding: EdgeInsets.fromLTRB(
               horizontalPadding,
@@ -633,7 +623,7 @@ class _TeamTabState extends State<TeamTab> {
                 ...members.indexed.map(
                   (entry) => StaggeredEntrance(
                     index: entry.$1,
-                    child: _memberCard(entry.$2),
+                    child: _narrowCard(_memberCard(entry.$2)),
                   ),
                 ),
               if (!loading && widget.role == 'owner') ...[
@@ -671,128 +661,133 @@ class _TeamTabState extends State<TeamTab> {
                       : expired
                       ? 'Caducada'
                       : 'Pendiente';
-                  return Card(
-                    margin: EdgeInsets.only(bottom: phone ? 8 : 10),
-                    color: const Color(0xFFFFFEFA),
-                    elevation: 1,
-                    shadowColor: Colors.black.withValues(alpha: .06),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(phone ? 16 : 17),
-                    ),
-                    child: Padding(
-                      padding: phone
-                          ? const EdgeInsets.fromLTRB(10, 6, 2, 6)
-                          : const EdgeInsets.fromLTRB(12, 8, 6, 8),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: phone ? 36 : 42,
-                            height: phone ? 36 : 42,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEAF1E6),
-                              borderRadius: BorderRadius.circular(
-                                phone ? 11 : 13,
+                  return _narrowCard(
+                    Card(
+                      margin: EdgeInsets.only(bottom: phone ? 8 : 10),
+                      color: const Color(0xFFFFFEFA),
+                      elevation: 1,
+                      shadowColor: Colors.black.withValues(alpha: .06),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(phone ? 16 : 17),
+                      ),
+                      child: Padding(
+                        padding: phone
+                            ? const EdgeInsets.fromLTRB(10, 5, 2, 5)
+                            : const EdgeInsets.fromLTRB(12, 6, 6, 6),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: phone ? 36 : 42,
+                              height: phone ? 36 : 42,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEAF1E6),
+                                borderRadius: BorderRadius.circular(
+                                  phone ? 11 : 13,
+                                ),
+                              ),
+                              child: Icon(
+                                Icons.mail_outline_rounded,
+                                size: phone ? 19 : null,
+                                color: const Color(0xFF587A60),
                               ),
                             ),
-                            child: Icon(
-                              Icons.mail_outline_rounded,
-                              size: phone ? 19 : null,
-                              color: const Color(0xFF587A60),
+                            SizedBox(width: phone ? 10 : 11),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    invite['email'],
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: const Color(0xFF27362B),
+                                      fontSize: phone ? 13.5 : 14,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  SizedBox(height: phone ? 2 : 3),
+                                  Text(
+                                    '$status · ${invite['role']}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: const Color(0xFF737B70),
+                                      fontSize: phone ? 11.5 : 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                          SizedBox(width: phone ? 10 : 11),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  invite['email'],
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: const Color(0xFF27362B),
-                                    fontSize: phone ? 13.5 : 14,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                SizedBox(height: phone ? 2 : 3),
-                                Text(
-                                  '$status · ${invite['role']}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: const Color(0xFF737B70),
-                                    fontSize: phone ? 11.5 : 12,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (owner && invite['used_at'] == null)
-                            invite['revoked_at'] == null
-                                ? IconButton(
-                                    tooltip: 'Revocar',
-                                    iconSize: phone ? 20 : null,
-                                    style: phone
-                                        ? IconButton.styleFrom(
-                                            minimumSize: const Size(36, 36),
-                                            padding: EdgeInsets.zero,
-                                            tapTargetSize: MaterialTapTargetSize
-                                                .shrinkWrap,
-                                          )
-                                        : null,
-                                    icon: const Icon(Icons.block_outlined),
-                                    onPressed: actionBusy
-                                        ? null
-                                        : () async {
-                                            if (actionBusy) return;
-                                            setState(() => actionBusy = true);
-                                            try {
-                                              await db.rpc(
-                                                'revoke_edition_invitation',
-                                                params: {
-                                                  'p_invitation_id':
-                                                      invite['id'],
-                                                },
-                                              );
-                                              await load();
-                                            } catch (error) {
-                                              if (mounted) {
-                                                // Contexto de la pantalla.
-                                                ScaffoldMessenger.of(
-                                                  this.context,
-                                                ).showSnackBar(
-                                                  SnackBar(
-                                                    content: Text('$error'),
-                                                  ),
+                            if (owner && invite['used_at'] == null)
+                              invite['revoked_at'] == null
+                                  ? IconButton(
+                                      tooltip: 'Revocar',
+                                      iconSize: phone ? 20 : null,
+                                      style: phone
+                                          ? IconButton.styleFrom(
+                                              minimumSize: const Size(36, 36),
+                                              padding: EdgeInsets.zero,
+                                              tapTargetSize:
+                                                  MaterialTapTargetSize
+                                                      .shrinkWrap,
+                                            )
+                                          : null,
+                                      icon: const Icon(Icons.block_outlined),
+                                      onPressed: actionBusy
+                                          ? null
+                                          : () async {
+                                              if (actionBusy) return;
+                                              setState(() => actionBusy = true);
+                                              try {
+                                                await db.rpc(
+                                                  'revoke_edition_invitation',
+                                                  params: {
+                                                    'p_invitation_id':
+                                                        invite['id'],
+                                                  },
                                                 );
+                                                await load();
+                                              } catch (error) {
+                                                if (mounted) {
+                                                  // Contexto de la pantalla.
+                                                  ScaffoldMessenger.of(
+                                                    this.context,
+                                                  ).showSnackBar(
+                                                    SnackBar(
+                                                      content: Text('$error'),
+                                                    ),
+                                                  );
+                                                }
+                                              } finally {
+                                                if (mounted) {
+                                                  setState(
+                                                    () => actionBusy = false,
+                                                  );
+                                                }
                                               }
-                                            } finally {
-                                              if (mounted) {
-                                                setState(
-                                                  () => actionBusy = false,
-                                                );
-                                              }
-                                            }
-                                          },
-                                  )
-                                : IconButton(
-                                    tooltip: 'Borrar invitación revocada',
-                                    iconSize: phone ? 20 : null,
-                                    style: phone
-                                        ? IconButton.styleFrom(
-                                            minimumSize: const Size(36, 36),
-                                            padding: EdgeInsets.zero,
-                                            tapTargetSize: MaterialTapTargetSize
-                                                .shrinkWrap,
-                                          )
-                                        : null,
-                                    icon: const Icon(Icons.delete_outline),
-                                    onPressed: actionBusy
-                                        ? null
-                                        : () => deleteRevokedInvitation(invite),
-                                  ),
-                        ],
+                                            },
+                                    )
+                                  : IconButton(
+                                      tooltip: 'Borrar invitación revocada',
+                                      iconSize: phone ? 20 : null,
+                                      style: phone
+                                          ? IconButton.styleFrom(
+                                              minimumSize: const Size(36, 36),
+                                              padding: EdgeInsets.zero,
+                                              tapTargetSize:
+                                                  MaterialTapTargetSize
+                                                      .shrinkWrap,
+                                            )
+                                          : null,
+                                      icon: const Icon(Icons.delete_outline),
+                                      onPressed: actionBusy
+                                          ? null
+                                          : () =>
+                                                deleteRevokedInvitation(invite),
+                                    ),
+                          ],
+                        ),
                       ),
                     ),
                   );
