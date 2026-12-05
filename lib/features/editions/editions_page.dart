@@ -86,7 +86,7 @@ class _EditionsPageState extends State<EditionsPage> {
     final email = user?.email?.trim();
     final updatedName = await showDialog<String>(
       context: context,
-      builder: (_) => _ProfileDialog(
+      builder: (_) => ProfileDialog(
         name: _profileDisplayName(user),
         email: email == null || email.isEmpty ? 'No disponible' : email,
         editionName: _associatedEditionName(),
@@ -1068,12 +1068,15 @@ class _EditionsPageState extends State<EditionsPage> {
       EmptyState(icon: icon, title: title, message: subtitle, problem: problem);
 }
 
-class _ProfileDialog extends StatefulWidget {
-  const _ProfileDialog({
+/// Diálogo «Mi perfil». Se abre desde el inicio y desde el menú lateral de
+/// una edición en el ordenador.
+class ProfileDialog extends StatefulWidget {
+  const ProfileDialog({
     required this.name,
     required this.email,
     required this.editionName,
     required this.onSave,
+    super.key,
   });
 
   final String name;
@@ -1082,10 +1085,10 @@ class _ProfileDialog extends StatefulWidget {
   final Future<void> Function(String) onSave;
 
   @override
-  State<_ProfileDialog> createState() => _ProfileDialogState();
+  State<ProfileDialog> createState() => _ProfileDialogState();
 }
 
-class _ProfileDialogState extends State<_ProfileDialog> {
+class _ProfileDialogState extends State<ProfileDialog> {
   late final TextEditingController nameController;
   bool saving = false;
   String? saveError;

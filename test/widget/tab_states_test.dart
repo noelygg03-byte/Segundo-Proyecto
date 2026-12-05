@@ -6,6 +6,7 @@ import 'package:festival_de_barrio/features/expenses/expense_balance_page.dart';
 import 'package:festival_de_barrio/features/expenses/expenses_tab.dart';
 import 'package:festival_de_barrio/shared/format.dart';
 import 'package:festival_de_barrio/shared/widgets/festival_nav_bar.dart';
+import 'package:festival_de_barrio/shared/widgets/festival_side_nav.dart';
 import 'package:festival_de_barrio/shared/widgets/skeleton.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -803,10 +804,13 @@ void main() {
 
     tester.view.physicalSize = const Size(1440, 1000);
     await tester.pump();
-    expect(
-      tester.widget<FestivalNavBar>(find.byType(FestivalNavBar)).direction,
-      Axis.vertical,
+    // En el ordenador la barra de abajo pasa a ser el menú lateral.
+    expect(find.byType(FestivalNavBar), findsNothing);
+    final sideNav = tester.widget<FestivalSideNav>(
+      find.byType(FestivalSideNav),
     );
+    expect(sideNav.selectedIndex, 4);
+    expect(sideNav.items, hasLength(5));
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());

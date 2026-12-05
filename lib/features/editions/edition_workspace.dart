@@ -9,11 +9,13 @@ import '../expenses/expenses_tab.dart';
 import '../team/team_tab.dart';
 import '../../shared/design/tokens.dart';
 import '../../shared/widgets/festival_nav_bar.dart';
+import '../../shared/widgets/festival_side_nav.dart';
 import '../../shared/widgets/festival_dialog.dart';
 import '../../shared/widgets/night_background.dart';
 import '../../shared/widgets/workspace_insets.dart';
 import 'edition_header.dart';
 import 'edition_repository.dart';
+import 'editions_page.dart' show ProfileDialog;
 
 class EditionWorkspace extends StatefulWidget {
   const EditionWorkspace({
@@ -55,6 +57,7 @@ class _EditionWorkspaceState extends State<EditionWorkspace>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _loadProfileName();
   }
 
   @override
@@ -306,6 +309,63 @@ class _EditionWorkspaceState extends State<EditionWorkspace>
     }
   }
 
+  /// Nombre guardado tras abrir el perfil (para la inicial del menú).
+  String? _profileName;
+
+  String get _displayName {
+    final stored = _profileName?.trim();
+    if (stored != null && stored.isNotEmpty) return stored;
+    final meta = Supabase
+        .instance
+        .client
+        .auth
+        .currentUser
+        ?.userMetadata?['display_name'];
+    return meta is String ? meta.trim() : '';
+  }
+
+  /// Nombre del perfil para la inicial del menú lateral (lectura, como en el
+  /// inicio).
+  Future<void> _loadProfileName() async {
+    try {
+      final name = await AuthRepository(Supabase.instance.client)
+          .loadDisplayName();
+      if (mounted && name != null && name.trim().isNotEmpty) {
+        setState(() => _profileName = name.trim());
+      }
+    } catch (_) {
+      // Sin conexión, la inicial sale del nombre o del correo de la sesión.
+    }
+  }
+
+  /// El mismo diálogo «Mi perfil» del inicio, abierto desde el menú lateral.
+  Future<void> _showProfile() async {
+    final authRepo = AuthRepository(Supabase.instance.client);
+    try {
+      final name = await authRepo.loadDisplayName();
+      if (name != null && name.trim().isNotEmpty) _profileName = name.trim();
+    } catch (_) {
+      // Sin conexión se muestra el nombre que ya se conoce.
+    }
+    if (!mounted) return;
+    final user = Supabase.instance.client.auth.currentUser;
+    final email = user?.email?.trim();
+    final updatedName = await showDialog<String>(
+      context: context,
+      builder: (_) => ProfileDialog(
+        name: _displayName.isEmpty ? 'No disponible' : _displayName,
+        email: email == null || email.isEmpty ? 'No disponible' : email,
+        editionName: edition['title'] as String?,
+        onSave: authRepo.updateDisplayName,
+      ),
+    );
+    if (mounted) {
+      setState(() {
+        if (updatedName != null) _profileName = updatedName;
+      });
+    }
+  }
+
   Future<void> _signOut() async {
     if (busy) return;
     setState(() => busy = true);
@@ -362,8 +422,9 @@ class _EditionWorkspaceState extends State<EditionWorkspace>
       body: LayoutBuilder(
         builder: (context, constraints) {
           final desktop = constraints.maxWidth >= 900;
-          // Las ventanas de escritorio bajas usan la barra inferior.
-          final useRail = desktop && constraints.maxHeight >= 850;
+          // En el ordenador, menú lateral; las ventanas muy bajas usan la
+          // barra inferior, como el móvil.
+          final useRail = desktop && constraints.maxHeight >= 640;
           return Stack(
             fit: StackFit.expand,
             children: [
@@ -372,7 +433,7 @@ class _EditionWorkspaceState extends State<EditionWorkspace>
               // Contenido: ocupa toda la pantalla y la cabecera y la barra
               // flotan encima; cada pestaña reserva ese espacio en su scroll.
               Positioned.fill(
-                left: useRail ? FestivalNavBar.railWidth + 24 : 0,
+                left: useRail ? FestivalSideNav.collapsedWidth + 32 : 0,
                 child: MediaQuery.removePadding(
                   context: context,
                   removeTop: true,
@@ -442,7 +503,16 @@ class _EditionWorkspaceState extends State<EditionWorkspace>
                       child: child!,
                     );
                   },
-                  child: _navigation(Axis.vertical),
+                  child: FestivalSideNav(
+                    items: _destinations,
+                    selectedIndex: _navigationIndex,
+                    onSelected: _selectNavigation,
+                    profileName: _displayName.isNotEmpty
+                        ? _displayName
+                        : Supabase.instance.client.auth.currentUser?.email ??
+                              '',
+                    onProfile: _showProfile,
+                  ),
                 )
               else
                 Positioned(
