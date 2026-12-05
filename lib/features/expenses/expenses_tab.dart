@@ -1048,8 +1048,46 @@ class _ExpensesTabState extends State<ExpensesTab> {
     final busy = checkoutExpenseId == item.expense['id'];
     final title = (item.expense['title'] as String? ?? 'gasto').toLowerCase();
     final phone = _phone;
+    final payButton = SizedBox(
+      height: phone ? 42 : 48,
+      child: FilledButton.icon(
+        onPressed: checkoutExpenseId != null
+            ? null
+            : () => _openCheckout(item.expense),
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.greenDeep,
+          foregroundColor: Colors.white,
+          minimumSize: Size(0, phone ? 42 : 48),
+          padding: EdgeInsets.symmetric(horizontal: phone ? 26 : 28),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(phone ? 21 : 24),
+          ),
+          textStyle: TextStyle(
+            fontSize: phone ? 14 : 15,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        icon: busy
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : Icon(Icons.credit_card_rounded, size: phone ? 20 : 22),
+        label: Text(
+          busy ? 'Abriendo Stripe...' : 'Pagar ${euro(item.share)} con Stripe',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
     return Container(
-      padding: EdgeInsets.all(phone ? 12 : 16),
+      padding: phone
+          ? const EdgeInsets.all(12)
+          : const EdgeInsets.fromLTRB(16, 12, 12, 12),
       decoration: BoxDecoration(
         color: const Color(0xFFFFF4D6),
         borderRadius: BorderRadius.circular(phone ? 18 : 24),
@@ -1097,51 +1135,17 @@ class _ExpensesTabState extends State<ExpensesTab> {
                   ],
                 ),
               ),
+              // En el ordenador el botón va en la misma fila, a la derecha:
+              // el cuadro queda bajo y sin hueco vacío.
+              if (!phone) ...[const SizedBox(width: 12), payButton],
             ],
           ),
-          SizedBox(height: phone ? 10 : 14),
-          // Mismo tamaño que el resto de botones: píldora centrada del
-          // ancho de su texto.
-          Center(
-            child: SizedBox(
-              height: phone ? 42 : 48,
-              child: FilledButton.icon(
-                onPressed: checkoutExpenseId != null
-                    ? null
-                    : () => _openCheckout(item.expense),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.greenDeep,
-                  foregroundColor: Colors.white,
-                  minimumSize: Size(0, phone ? 42 : 48),
-                  padding: EdgeInsets.symmetric(horizontal: phone ? 26 : 28),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(phone ? 21 : 24),
-                  ),
-                  textStyle: TextStyle(
-                    fontSize: phone ? 14 : 15,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                icon: busy
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : Icon(Icons.credit_card_rounded, size: phone ? 20 : 22),
-                label: Text(
-                  busy
-                      ? 'Abriendo Stripe...'
-                      : 'Pagar ${euro(item.share)} con Stripe',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ),
-          ),
+          if (phone) ...[
+            const SizedBox(height: 10),
+            // Mismo tamaño que el resto de botones: píldora centrada del
+            // ancho de su texto.
+            Center(child: payButton),
+          ],
           if (checkoutError != null && busy == false)
             Padding(
               padding: const EdgeInsets.only(top: 8),

@@ -108,10 +108,10 @@ class ExpenseDonutCard extends StatelessWidget {
     // En el móvil, versión compacta: anillo pequeño con la leyenda al lado.
     final phone = MediaQuery.sizeOf(context).width < 600;
     return Container(
-      padding: EdgeInsets.all(phone ? 14 : 18),
+      padding: EdgeInsets.all(phone ? 14 : 16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(phone ? 20 : 26),
+        borderRadius: BorderRadius.circular(phone ? 20 : 22),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.18),
@@ -127,7 +127,8 @@ class ExpenseDonutCard extends StatelessWidget {
             slices: slices,
             total: total,
             selected: selected,
-            size: phone ? 112 : (narrow ? 150 : 168),
+            // En el ordenador, más contenido para ir con el resto de la página.
+            size: phone ? 112 : 132,
             compact: phone,
           );
           final legend = Column(
@@ -204,7 +205,17 @@ class ExpenseDonutCard extends StatelessWidget {
                   children: [
                     donut,
                     const SizedBox(width: 24),
-                    Expanded(child: legend),
+                    // La leyenda no se estira hasta el borde: el importe
+                    // queda cerca de su categoría.
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 400),
+                          child: legend,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
             ],
@@ -249,7 +260,7 @@ class _Donut extends StatelessWidget {
             total: total,
             selected: selected,
             progress: progress,
-            stroke: compact ? 14 : 22,
+            stroke: compact ? 14 : 17,
           ),
           child: child,
         ),
@@ -261,18 +272,18 @@ class _Donut extends StatelessWidget {
                 'Total',
                 style: TextStyle(
                   color: AppColors.inkSoft,
-                  fontSize: compact ? 10.5 : 12.5,
+                  fontSize: compact ? 10.5 : 11.5,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               FittedBox(
                 child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 30),
+                  padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 24),
                   child: Text(
                     euro(total),
                     style: TextStyle(
                       color: AppColors.ink,
-                      fontSize: compact ? 16 : 22,
+                      fontSize: compact ? 16 : 18,
                       height: 1.15,
                       fontWeight: FontWeight.w900,
                     ),

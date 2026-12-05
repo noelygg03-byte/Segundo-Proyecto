@@ -130,7 +130,7 @@ class _EditionCountdownCardState extends State<EditionCountdownCard> {
             child: IgnorePointer(
               child: AnimatedBunting(
                 flagCount: 13,
-                height: phone ? 20 : 30,
+                height: phone ? 20 : 24,
                 sag: 0.5,
               ),
             ),
@@ -138,7 +138,7 @@ class _EditionCountdownCardState extends State<EditionCountdownCard> {
           Padding(
             padding: phone
                 ? const EdgeInsets.fromLTRB(12, 22, 12, 11)
-                : const EdgeInsets.fromLTRB(18, 34, 18, 18),
+                : const EdgeInsets.fromLTRB(16, 26, 16, 13),
             child: phase == FairPhase.upcoming
                 ? _upcoming(schedule, phone)
                 : _running(schedule, phone),
@@ -167,12 +167,12 @@ class _EditionCountdownCardState extends State<EditionCountdownCard> {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: Colors.white,
-              fontSize: phone ? 14 : 17,
+              fontSize: phone ? 14 : 16,
               height: 1.2,
               fontWeight: FontWeight.w800,
             ),
           ),
-          SizedBox(height: phone ? 8 : 14),
+          SizedBox(height: phone ? 8 : 10),
           Row(
             children: [
               _TimeTile(value: left.inDays, label: 'días', pad: false),
@@ -261,7 +261,7 @@ class _TimeTile extends StatelessWidget {
     final phone = MediaQuery.sizeOf(context).width < 600;
     return Expanded(
       child: Container(
-        padding: EdgeInsets.symmetric(vertical: phone ? 4 : 10),
+        padding: EdgeInsets.symmetric(vertical: phone ? 4 : 7),
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.14),
           borderRadius: BorderRadius.circular(phone ? 11 : 16),
@@ -289,7 +289,7 @@ class _TimeTile extends StatelessWidget {
                   maxLines: 1,
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: phone ? 18 : 26,
+                    fontSize: phone ? 18 : 22,
                     height: 1.1,
                     fontWeight: FontWeight.w900,
                     fontFeatures: [FontFeature.tabularFigures()],

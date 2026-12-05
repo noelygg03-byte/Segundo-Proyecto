@@ -814,7 +814,13 @@ class _AgendaTabState extends State<AgendaTab> with WidgetsBindingObserver {
                             tooltip: 'Opciones de actividad',
                             // En el móvil, los tres puntos más discretos y
                             // estrechos para dejar sitio al texto.
-                            iconSize: _phone ? 19 : null,
+                            // Gris oscuro, como los de Equipo y Gastos: el
+                            // color heredado era demasiado claro sobre blanco.
+                            icon: Icon(
+                              Icons.more_vert_rounded,
+                              size: _phone ? 19 : 22,
+                              color: const Color(0xFF667268),
+                            ),
                             style: _phone
                                 ? IconButton.styleFrom(
                                     minimumSize: const Size(36, 36),
