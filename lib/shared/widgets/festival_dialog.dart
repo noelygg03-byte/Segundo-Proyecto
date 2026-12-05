@@ -53,53 +53,57 @@ class FestivalDialog extends StatelessWidget {
             _header(phone),
             if (content != null)
               Flexible(
-                child: Padding(
-                  padding: phone
-                      ? const EdgeInsets.fromLTRB(18, 16, 18, 4)
-                      : const EdgeInsets.fromLTRB(24, 22, 24, 8),
-                  child: DefaultTextStyle.merge(
-                    style: TextStyle(
-                      color: AppColors.ink,
-                      fontSize: phone ? 14 : 15,
-                      height: 1.4,
-                    ),
-                    // Los botones de fecha y hora de los formularios se
-                    // ven como un campo más, no como un enlace suelto.
-                    child: Theme(
-                      data: theme.copyWith(
-                        // Campos algo más bajos en el móvil.
-                        inputDecorationTheme: phone
-                            ? theme.inputDecorationTheme.copyWith(
-                                isDense: true,
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 13,
-                                ),
-                              )
-                            : theme.inputDecorationTheme,
-                        textButtonTheme: TextButtonThemeData(
-                          style: TextButton.styleFrom(
-                            foregroundColor: AppColors.greenDeep,
-                            backgroundColor: AppColors.field,
-                            minimumSize: Size(48, phone ? 46 : 52),
-                            alignment: Alignment.centerLeft,
-                            padding: EdgeInsets.symmetric(
-                              horizontal: phone ? 12 : 14,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                              side: const BorderSide(
-                                color: AppColors.fieldBorder,
+                // Con poca altura (móvil en horizontal) el contenido se
+                // desplaza en vez de salirse del diálogo.
+                child: SingleChildScrollView(
+                  child: Padding(
+                    padding: phone
+                        ? const EdgeInsets.fromLTRB(18, 16, 18, 4)
+                        : const EdgeInsets.fromLTRB(24, 22, 24, 8),
+                    child: DefaultTextStyle.merge(
+                      style: TextStyle(
+                        color: AppColors.ink,
+                        fontSize: phone ? 14 : 15,
+                        height: 1.4,
+                      ),
+                      // Los botones de fecha y hora de los formularios se
+                      // ven como un campo más, no como un enlace suelto.
+                      child: Theme(
+                        data: theme.copyWith(
+                          // Campos algo más bajos en el móvil.
+                          inputDecorationTheme: phone
+                              ? theme.inputDecorationTheme.copyWith(
+                                  isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 13,
+                                  ),
+                                )
+                              : theme.inputDecorationTheme,
+                          textButtonTheme: TextButtonThemeData(
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppColors.greenDeep,
+                              backgroundColor: AppColors.field,
+                              minimumSize: Size(48, phone ? 46 : 52),
+                              alignment: Alignment.centerLeft,
+                              padding: EdgeInsets.symmetric(
+                                horizontal: phone ? 12 : 14,
                               ),
-                            ),
-                            textStyle: TextStyle(
-                              fontSize: phone ? 13.5 : null,
-                              fontWeight: FontWeight.w700,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                                side: const BorderSide(
+                                  color: AppColors.fieldBorder,
+                                ),
+                              ),
+                              textStyle: TextStyle(
+                                fontSize: phone ? 13.5 : null,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
+                        child: content!,
                       ),
-                      child: content!,
                     ),
                   ),
                 ),

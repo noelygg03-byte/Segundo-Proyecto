@@ -195,7 +195,13 @@ class FestivalApp extends StatelessWidget {
             minHeight: safe.height,
             maxHeight: safe.height,
             child: MediaQuery(
-              data: MediaQuery.of(context).copyWith(size: safe),
+              // La letra crece con el ajuste del sistema, pero solo hasta
+              // 1.3: con más, las cabeceras y listas del móvil no caben.
+              data: MediaQuery.of(context).copyWith(
+                size: safe,
+                textScaler: MediaQuery.textScalerOf(context)
+                    .clamp(maxScaleFactor: 1.3),
+              ),
               child: child!,
             ),
           ),
