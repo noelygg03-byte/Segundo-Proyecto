@@ -557,7 +557,8 @@ class _DocumentsTabState extends State<DocumentsTab> {
             ),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 920),
+                // Mismo ancho de contenido que Agenda, Gastos y Equipo.
+                constraints: const BoxConstraints(maxWidth: 900),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

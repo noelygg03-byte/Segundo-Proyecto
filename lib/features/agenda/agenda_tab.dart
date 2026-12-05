@@ -431,7 +431,11 @@ class _AgendaTabState extends State<AgendaTab> with WidgetsBindingObserver {
             final horizontalPadding = constraints.maxWidth >= 900 ? 32.0 : 16.0;
             return Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 900),
+                // 900 de contenido más el margen lateral, igual que Gastos,
+                // Archivos y Equipo.
+                constraints: BoxConstraints(
+                  maxWidth: 900 + 2 * horizontalPadding,
+                ),
                 child: CustomScrollView(
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,

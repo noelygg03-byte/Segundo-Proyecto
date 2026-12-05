@@ -131,7 +131,7 @@ class _TeamTabState extends State<TeamTab> {
 
   /// En el móvil las tarjetas de miembros e invitaciones llevan un poco de
   /// aire a los lados. En pantallas grandes ocupan el ancho de la sección,
-  /// que ya va centrada y más estrecha (ver [build]).
+  /// centrada con el mismo ancho que las demás pestañas (ver [build]).
   Widget _narrowCard(Widget card) => _phone
       ? Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -515,9 +515,9 @@ class _TeamTabState extends State<TeamTab> {
       final phone = _phone;
       return Center(
         child: ConstrainedBox(
-          // Sección centrada y no muy ancha: en el ordenador el título, el
-          // botón «Invitar» y las tarjetas quedan alineados entre sí.
-          constraints: const BoxConstraints(maxWidth: 760),
+          // Mismo ancho de contenido que Gastos (900) más el margen lateral:
+          // en el ordenador todas las pestañas ocupan lo mismo.
+          constraints: BoxConstraints(maxWidth: 900 + 2 * horizontalPadding),
           child: ListView(
             padding: EdgeInsets.fromLTRB(
               horizontalPadding,
