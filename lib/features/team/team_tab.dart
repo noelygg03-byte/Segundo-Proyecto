@@ -207,6 +207,7 @@ class _TeamTabState extends State<TeamTab> {
             key: form,
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 TextFormField(
                   controller: email,
@@ -217,9 +218,10 @@ class _TeamTabState extends State<TeamTab> {
                       ? 'Escribe un correo válido.'
                       : null,
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
                   initialValue: role,
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Permiso'),
                   items: const [
                     DropdownMenuItem(

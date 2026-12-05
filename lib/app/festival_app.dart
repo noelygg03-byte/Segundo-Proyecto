@@ -176,6 +176,31 @@ class FestivalApp extends StatelessWidget {
           ),
         ),
       ),
+      // Al minimizar o redimensionar la ventana del navegador hay instantes
+      // en que mide casi 0 px y ninguna pantalla cabe (el móvil más
+      // estrecho tiene unos 280 px). La app se coloca siempre como mínimo
+      // en 240 × 140 y lo que sobra se recorta: sin desbordes y sin perder
+      // la pantalla abierta.
+      builder: (context, child) {
+        final size = MediaQuery.sizeOf(context);
+        final safe = Size(
+          size.width < 240 ? 240 : size.width,
+          size.height < 140 ? 140 : size.height,
+        );
+        return ClipRect(
+          child: OverflowBox(
+            alignment: Alignment.topLeft,
+            minWidth: safe.width,
+            maxWidth: safe.width,
+            minHeight: safe.height,
+            maxHeight: safe.height,
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(size: safe),
+              child: child!,
+            ),
+          ),
+        );
+      },
       home: showSplash ? SplashGate(child: home) : home,
     );
   }

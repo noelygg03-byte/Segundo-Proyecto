@@ -65,12 +65,18 @@ class _EmptyStateState extends State<EmptyState>
   Widget build(BuildContext context) {
     final problem = widget.problem;
     final accent = problem ? AppColors.flagRed : AppColors.green;
+    // En el móvil, tarjeta más discreta: ilustración más pequeña y menos
+    // relleno, para que no ocupe media pantalla.
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    const scale = 0.6;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
+      padding: phone
+          ? const EdgeInsets.fromLTRB(16, 12, 16, 14)
+          : const EdgeInsets.fromLTRB(20, 18, 20, 22),
       decoration: BoxDecoration(
         color: AppColors.cream.withValues(alpha: 0.96),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(phone ? 18 : 22),
         border: Border.all(color: const Color(0xFFECE5D8)),
       ),
       child: Column(
@@ -78,118 +84,127 @@ class _EmptyStateState extends State<EmptyState>
         children: [
           ExcludeSemantics(
             child: SizedBox(
-              width: 180,
-              height: 128,
-              child: Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.center,
-                children: [
-                  Positioned.fill(
-                    top: 14,
-                    child: CustomPaint(
-                      painter: _BlobPainter(
-                        color: problem
-                            ? const Color(0xFFF1E9DC)
-                            : AppColors.mint,
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 0,
-                    left: 6,
-                    right: 6,
-                    child: AnimatedBunting(
-                      reveal: _intro,
-                      flagCount: 7,
-                      height: 34,
-                      sag: 0.7,
-                      swayCycles: 1,
-                      colors: problem
-                          ? const [Color(0xFFD9D1C2), Color(0xFFC8BFAE)]
-                          : AppColors.festiveFlags,
-                    ),
-                  ),
-                  // Sombra en el suelo.
-                  Positioned(
-                    bottom: 6,
-                    child: Container(
-                      width: 70,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.07),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                  ),
-                  // Tarjeta flotante con el icono.
-                  Positioned(
-                    top: 38,
-                    child: ScaleTransition(
-                      scale: _card,
-                      child: Transform.rotate(
-                        angle: -0.1,
-                        child: Container(
-                          width: 66,
-                          height: 66,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(20),
-                            boxShadow: [
-                              BoxShadow(
-                                color: accent.withValues(alpha: 0.18),
-                                blurRadius: 18,
-                                offset: const Offset(0, 8),
-                              ),
-                            ],
+              width: phone ? 180 * scale : 180,
+              height: phone ? 128 * scale : 128,
+              child: FittedBox(
+                child: SizedBox(
+                  width: 180,
+                  height: 128,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.center,
+                    children: [
+                      Positioned.fill(
+                        top: 14,
+                        child: CustomPaint(
+                          painter: _BlobPainter(
+                            color: problem
+                                ? const Color(0xFFF1E9DC)
+                                : AppColors.mint,
                           ),
-                          child: Icon(widget.icon, size: 32, color: accent),
                         ),
                       ),
-                    ),
+                      Positioned(
+                        top: 0,
+                        left: 6,
+                        right: 6,
+                        child: AnimatedBunting(
+                          reveal: _intro,
+                          flagCount: 7,
+                          height: 34,
+                          sag: 0.7,
+                          swayCycles: 1,
+                          colors: problem
+                              ? const [Color(0xFFD9D1C2), Color(0xFFC8BFAE)]
+                              : AppColors.festiveFlags,
+                        ),
+                      ),
+                      // Sombra en el suelo.
+                      Positioned(
+                        bottom: 6,
+                        child: Container(
+                          width: 70,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.07),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                      // Tarjeta flotante con el icono.
+                      Positioned(
+                        top: 38,
+                        child: ScaleTransition(
+                          scale: _card,
+                          child: Transform.rotate(
+                            angle: -0.1,
+                            child: Container(
+                              width: 66,
+                              height: 66,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(20),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: accent.withValues(alpha: 0.18),
+                                    blurRadius: 18,
+                                    offset: const Offset(0, 8),
+                                  ),
+                                ],
+                              ),
+                              child: Icon(widget.icon, size: 32, color: accent),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (!problem) ...[
+                        _Sparkle(
+                          animation: _sparkles,
+                          left: 28,
+                          top: 52,
+                          size: 9,
+                          color: AppColors.flagYellow,
+                        ),
+                        _Sparkle(
+                          animation: _sparkles,
+                          right: 30,
+                          top: 44,
+                          size: 7,
+                          color: AppColors.flagOrange,
+                        ),
+                        _Sparkle(
+                          animation: _sparkles,
+                          right: 44,
+                          bottom: 18,
+                          size: 5,
+                          color: AppColors.flagGreen,
+                        ),
+                      ],
+                    ],
                   ),
-                  if (!problem) ...[
-                    _Sparkle(
-                      animation: _sparkles,
-                      left: 28,
-                      top: 52,
-                      size: 9,
-                      color: AppColors.flagYellow,
-                    ),
-                    _Sparkle(
-                      animation: _sparkles,
-                      right: 30,
-                      top: 44,
-                      size: 7,
-                      color: AppColors.flagOrange,
-                    ),
-                    _Sparkle(
-                      animation: _sparkles,
-                      right: 44,
-                      bottom: 18,
-                      size: 5,
-                      color: AppColors.flagGreen,
-                    ),
-                  ],
-                ],
+                ),
               ),
             ),
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: phone ? 6 : 10),
           Text(
             widget.title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppColors.ink,
-              fontSize: 16,
+              fontSize: phone ? 14.5 : 16,
               fontWeight: FontWeight.w800,
             ),
           ),
           if (widget.message != null && widget.message!.isNotEmpty) ...[
-            const SizedBox(height: 4),
+            SizedBox(height: phone ? 2 : 4),
             Text(
               widget.message!,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.inkSoft, fontSize: 13),
+              style: TextStyle(
+                color: AppColors.inkSoft,
+                fontSize: phone ? 12 : 13,
+              ),
             ),
           ],
         ],

@@ -40,6 +40,8 @@ class ExpensesTab extends StatefulWidget {
 }
 
 class _ExpensesTabState extends State<ExpensesTab> {
+  bool get _phone => MediaQuery.sizeOf(context).width < 600;
+
   late final db = Supabase.instance.client;
   late final repo = ExpenseRepository(db);
   late final String id = widget.edition['id'];
@@ -298,6 +300,9 @@ class _ExpensesTabState extends State<ExpensesTab> {
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
+                  // Igual que el de la agenda: todo a lo ancho y con la
+                  // misma separación.
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     TextFormField(
                       controller: title,
@@ -326,6 +331,7 @@ class _ExpensesTabState extends State<ExpensesTab> {
                     const SizedBox(height: 10),
                     DropdownButtonFormField<String>(
                       initialValue: payer,
+                      isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'Pagado por',
                       ),
@@ -342,6 +348,7 @@ class _ExpensesTabState extends State<ExpensesTab> {
                     const SizedBox(height: 10),
                     DropdownButtonFormField<String>(
                       initialValue: selectedCategory,
+                      isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Categoría'),
                       items: categories.entries
                           .where((e) => e.key != 'all')
@@ -354,6 +361,7 @@ class _ExpensesTabState extends State<ExpensesTab> {
                           .toList(),
                       onChanged: (v) => update(() => selectedCategory = v!),
                     ),
+                    const SizedBox(height: 10),
                     TextButton.icon(
                       onPressed: () async {
                         final d = await showDatePicker(
@@ -381,7 +389,7 @@ class _ExpensesTabState extends State<ExpensesTab> {
                     ),
                     if (dateError != null)
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.only(top: 6),
                         child: Align(
                           alignment: Alignment.centerLeft,
                           child: Text(
@@ -393,16 +401,27 @@ class _ExpensesTabState extends State<ExpensesTab> {
                           ),
                         ),
                       ),
+                    const SizedBox(height: 4),
                     SwitchListTile(
-                      title: const Text('Importes personalizados'),
+                      dense: true,
+                      contentPadding: const EdgeInsets.only(left: 4),
+                      visualDensity: VisualDensity.compact,
+                      title: const Text(
+                        'Importes personalizados',
+                        style: TextStyle(fontSize: 14),
+                      ),
                       value: custom,
                       onChanged: (v) => update(() => custom = v),
                     ),
-                    const Align(
-                      alignment: Alignment.centerLeft,
+                    const SizedBox(height: 6),
+                    const Padding(
+                      padding: EdgeInsets.only(left: 4),
                       child: Text(
                         'Participantes del reparto',
-                        style: TextStyle(fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                     ...members.map((m) {
@@ -412,9 +431,15 @@ class _ExpensesTabState extends State<ExpensesTab> {
                           Expanded(
                             child: CheckboxListTile(
                               dense: true,
-                              contentPadding: EdgeInsets.zero,
+                              contentPadding: const EdgeInsets.only(left: 4),
+                              visualDensity: VisualDensity.compact,
                               value: selected.contains(uid),
-                              title: Text(m['display_name'] ?? 'Miembro'),
+                              title: Text(
+                                m['display_name'] ?? 'Miembro',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 13.5),
+                              ),
                               onChanged: (v) => update(() {
                                 if (v == true) {
                                   selected.add(uid);
@@ -438,6 +463,12 @@ class _ExpensesTabState extends State<ExpensesTab> {
                                 decoration: const InputDecoration(
                                   prefixText: '€ ',
                                   isDense: true,
+                                  // Más bajo que el resto: va en la fila
+                                  // de cada participante.
+                                  contentPadding: EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 9,
+                                  ),
                                 ),
                               ),
                             ),
@@ -596,6 +627,8 @@ class _ExpensesTabState extends State<ExpensesTab> {
           >[]
         : _myPendingShares();
     final pad = MediaQuery.sizeOf(context).width > 900 ? 28.0 : 16.0;
+    // En el móvil todo va algo más compacto, como en la agenda.
+    final phone = _phone;
     // El fondo (noche de feria) lo pone el espacio de la edición.
     return SingleChildScrollView(
       child: Padding(
@@ -614,11 +647,11 @@ class _ExpensesTabState extends State<ExpensesTab> {
               children: [
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Gastos',
                         style: TextStyle(
-                          fontSize: 26,
+                          fontSize: phone ? 22 : 26,
                           letterSpacing: -0.3,
                           fontWeight: FontWeight.w900,
                         ),
@@ -627,19 +660,31 @@ class _ExpensesTabState extends State<ExpensesTab> {
                     if (canEdit)
                       FilledButton.icon(
                         onPressed: actionBusy ? null : create,
-                        icon: const Icon(Icons.add),
+                        style: phone
+                            ? FilledButton.styleFrom(
+                                minimumSize: const Size(0, 38),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                                textStyle: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              )
+                            : null,
+                        icon: Icon(Icons.add, size: phone ? 19 : null),
                         label: const Text('Añadir gasto'),
                       ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                SizedBox(height: phone ? 12 : 14),
                 if (!loading && error == null && payerRows.isNotEmpty) ...[
                   ExpenseDonutCard(
                     slices: slices,
                     selected: category,
                     onSelect: (value) => setState(() => category = value),
                   ),
-                  const SizedBox(height: 14),
+                  SizedBox(height: phone ? 12 : 14),
                 ],
                 if (!loading && error == null && rows.isNotEmpty) ...[
                   _filters(),
@@ -680,14 +725,24 @@ class _ExpensesTabState extends State<ExpensesTab> {
                         child: Card(
                           color: Colors.white,
                           elevation: 0,
+                          margin: phone ? EdgeInsets.zero : null,
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
+                            borderRadius: BorderRadius.circular(
+                              phone ? 16 : 20,
+                            ),
                           ),
                           child: ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 8,
-                            ),
+                            contentPadding: phone
+                                ? const EdgeInsets.fromLTRB(12, 2, 2, 2)
+                                : const EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                    vertical: 8,
+                                  ),
+                            visualDensity: phone
+                                ? VisualDensity.compact
+                                : null,
+                            horizontalTitleGap: phone ? 10 : null,
+                            minLeadingWidth: phone ? 34 : null,
                             onTap: () => Navigator.of(context).push(
                               MaterialPageRoute<void>(
                                 builder: (_) => ExpenseBalancePage(
@@ -699,6 +754,7 @@ class _ExpensesTabState extends State<ExpensesTab> {
                             leading: Hero(
                               tag: expenseHeroTag(e['id']),
                               child: CircleAvatar(
+                                radius: phone ? 17 : 20,
                                 backgroundColor:
                                     ExpenseCategoryIcon.backgroundFor(
                                       e['category'],
@@ -708,21 +764,29 @@ class _ExpensesTabState extends State<ExpensesTab> {
                             ),
                             title: Text(
                               e['title'],
-                              style: const TextStyle(
+                              maxLines: phone ? 1 : null,
+                              overflow: phone ? TextOverflow.ellipsis : null,
+                              style: TextStyle(
+                                fontSize: phone ? 14 : null,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                             subtitle: Text(
                               '${dateLabel(e['expense_date'])} · Pagó ${payer.isEmpty ? 'equipo' : payer.first['display_name']}',
+                              maxLines: phone ? 2 : null,
+                              overflow: phone ? TextOverflow.ellipsis : null,
+                              style: phone
+                                  ? const TextStyle(fontSize: 11.5)
+                                  : null,
                             ),
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
                                   euro(e['amount_cents']),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.w700,
-                                    fontSize: 16,
+                                    fontSize: phone ? 14 : 16,
                                   ),
                                 ),
                                 if (canEdit &&
@@ -730,6 +794,15 @@ class _ExpensesTabState extends State<ExpensesTab> {
                                         e['created_by'] ==
                                             db.auth.currentUser!.id))
                                   PopupMenuButton<String>(
+                                    iconSize: phone ? 19 : null,
+                                    style: phone
+                                        ? IconButton.styleFrom(
+                                            minimumSize: const Size(36, 36),
+                                            padding: EdgeInsets.zero,
+                                            tapTargetSize: MaterialTapTargetSize
+                                                .shrinkWrap,
+                                          )
+                                        : null,
                                     onSelected: (action) async {
                                       if (action == 'edit') {
                                         await create(e);
@@ -806,7 +879,7 @@ class _ExpensesTabState extends State<ExpensesTab> {
                   ),
                 // Lo que le toca pagar a quien mira, con su botón de Stripe.
                 for (final item in pending) ...[
-                  const SizedBox(height: 14),
+                  SizedBox(height: phone ? 12 : 14),
                   _balanceCard(item),
                 ],
               ],
@@ -893,9 +966,12 @@ class _ExpensesTabState extends State<ExpensesTab> {
     IconData? icon,
   }) {
     final foreground = selected ? Colors.white : AppColors.ink;
+    final phone = _phone;
     final content = AnimatedContainer(
       duration: AppMotion.fast,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+      padding: phone
+          ? const EdgeInsets.symmetric(horizontal: 13, vertical: 7)
+          : const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
       decoration: BoxDecoration(
         color: selected ? AppColors.green : Colors.white,
         borderRadius: BorderRadius.circular(22),
@@ -907,20 +983,24 @@ class _ExpensesTabState extends State<ExpensesTab> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 17, color: foreground),
+            Icon(icon, size: phone ? 15 : 17, color: foreground),
             const SizedBox(width: 6),
           ],
           Text(
             label,
             style: TextStyle(
               color: foreground,
-              fontSize: 13.5,
+              fontSize: phone ? 12.5 : 13.5,
               fontWeight: FontWeight.w700,
             ),
           ),
           if (icon != null) ...[
             const SizedBox(width: 2),
-            Icon(Icons.arrow_drop_down_rounded, size: 20, color: foreground),
+            Icon(
+              Icons.arrow_drop_down_rounded,
+              size: phone ? 18 : 20,
+              color: foreground,
+            ),
           ],
         ],
       ),
@@ -940,11 +1020,12 @@ class _ExpensesTabState extends State<ExpensesTab> {
   ) {
     final busy = checkoutExpenseId == item.expense['id'];
     final title = (item.expense['title'] as String? ?? 'gasto').toLowerCase();
+    final phone = _phone;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(phone ? 12 : 16),
       decoration: BoxDecoration(
         color: const Color(0xFFFFF4D6),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(phone ? 18 : 24),
         border: Border.all(color: AppColors.mustard.withValues(alpha: 0.6)),
       ),
       child: Column(
@@ -953,37 +1034,37 @@ class _ExpensesTabState extends State<ExpensesTab> {
           Row(
             children: [
               Container(
-                width: 42,
-                height: 42,
+                width: phone ? 34 : 42,
+                height: phone ? 34 : 42,
                 decoration: const BoxDecoration(
                   color: AppColors.mustard,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.payments_outlined,
                   color: Colors.white,
-                  size: 22,
+                  size: phone ? 18 : 22,
                 ),
               ),
-              const SizedBox(width: 12),
+              SizedBox(width: phone ? 10 : 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       '${item.payer} debe recibir ${euro(item.receive)}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppColors.ink,
-                        fontSize: 15,
+                        fontSize: phone ? 13.5 : 15,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       'Tu parte de $title: ${euro(item.share)}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppColors.inkSoft,
-                        fontSize: 13,
+                        fontSize: phone ? 11.5 : 13,
                       ),
                     ),
                   ],
@@ -991,9 +1072,9 @@ class _ExpensesTabState extends State<ExpensesTab> {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: phone ? 10 : 14),
           SizedBox(
-            height: 50,
+            height: phone ? 42 : 50,
             child: FilledButton.icon(
               onPressed: checkoutExpenseId != null
                   ? null
@@ -1001,6 +1082,12 @@ class _ExpensesTabState extends State<ExpensesTab> {
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.greenDeep,
                 foregroundColor: Colors.white,
+                textStyle: phone
+                    ? const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      )
+                    : null,
               ),
               icon: busy
                   ? const SizedBox(
@@ -1011,7 +1098,7 @@ class _ExpensesTabState extends State<ExpensesTab> {
                         color: Colors.white,
                       ),
                     )
-                  : const Icon(Icons.credit_card_rounded),
+                  : Icon(Icons.credit_card_rounded, size: phone ? 18 : null),
               label: Text(
                 busy
                     ? 'Abriendo Stripe...'

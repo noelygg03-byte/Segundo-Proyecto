@@ -176,6 +176,9 @@ class _EditionWorkspaceState extends State<EditionWorkspace>
               key: form,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                // Todo a lo ancho y con la misma separación, como el resto
+                // de formularios.
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   TextFormField(
                     controller: title,
@@ -184,7 +187,7 @@ class _EditionWorkspaceState extends State<EditionWorkspace>
                         ? 'Este campo es obligatorio.'
                         : null,
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   TextFormField(
                     controller: venue,
                     decoration: const InputDecoration(labelText: 'Recinto'),
@@ -192,7 +195,7 @@ class _EditionWorkspaceState extends State<EditionWorkspace>
                         ? 'Este campo es obligatorio.'
                         : null,
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   TextField(
                     controller: description,
                     maxLines: 2,
@@ -200,7 +203,7 @@ class _EditionWorkspaceState extends State<EditionWorkspace>
                       labelText: 'Descripción (opcional)',
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   Row(
                     children: [
                       Expanded(
@@ -208,6 +211,8 @@ class _EditionWorkspaceState extends State<EditionWorkspace>
                           icon: const Icon(Icons.calendar_month),
                           label: Text(
                             'Desde ${start.day}/${start.month}/${start.year}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                           onPressed: () async {
                             final selected = await showDatePicker(
@@ -222,11 +227,14 @@ class _EditionWorkspaceState extends State<EditionWorkspace>
                           },
                         ),
                       ),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: TextButton.icon(
                           icon: const Icon(Icons.event),
                           label: Text(
                             'Hasta ${end.day}/${end.month}/${end.year}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                           onPressed: () async {
                             final selected = await showDatePicker(

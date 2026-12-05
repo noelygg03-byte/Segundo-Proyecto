@@ -105,11 +105,13 @@ class ExpenseDonutCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final total = _total;
     if (total <= 0) return const SizedBox.shrink();
+    // En el móvil, versión compacta: anillo pequeño con la leyenda al lado.
+    final phone = MediaQuery.sizeOf(context).width < 600;
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: EdgeInsets.all(phone ? 14 : 18),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(26),
+        borderRadius: BorderRadius.circular(phone ? 20 : 26),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.18),
@@ -125,7 +127,8 @@ class ExpenseDonutCard extends StatelessWidget {
             slices: slices,
             total: total,
             selected: selected,
-            size: narrow ? 150 : 168,
+            size: phone ? 112 : (narrow ? 150 : 168),
+            compact: phone,
           );
           final legend = Column(
             mainAxisSize: MainAxisSize.min,
@@ -136,6 +139,7 @@ class ExpenseDonutCard extends StatelessWidget {
                   share: slice.cents / total,
                   selected: slice.key != null && slice.key == selected,
                   dimmed: selected != 'all' && slice.key != selected,
+                  compact: phone,
                   onTap: slice.key == null
                       ? null
                       : () => onSelect(
@@ -149,12 +153,12 @@ class ExpenseDonutCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Gastos por categoría',
                       style: TextStyle(
                         color: AppColors.ink,
-                        fontSize: 16,
+                        fontSize: phone ? 14.5 : 16,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -162,13 +166,34 @@ class ExpenseDonutCard extends StatelessWidget {
                   if (selected != 'all')
                     TextButton.icon(
                       onPressed: () => onSelect('all'),
-                      icon: const Icon(Icons.close_rounded, size: 18),
+                      style: phone
+                          ? TextButton.styleFrom(
+                              minimumSize: const Size(0, 32),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              textStyle: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            )
+                          : null,
+                      icon: Icon(Icons.close_rounded, size: phone ? 16 : 18),
                       label: const Text('Quitar filtro'),
                     ),
                 ],
               ),
-              const SizedBox(height: 12),
-              if (narrow) ...[
+              SizedBox(height: phone ? 10 : 12),
+              if (phone)
+                Row(
+                  children: [
+                    donut,
+                    const SizedBox(width: 14),
+                    Expanded(child: legend),
+                  ],
+                )
+              else if (narrow) ...[
                 Center(child: donut),
                 const SizedBox(height: 14),
                 legend,
@@ -194,12 +219,14 @@ class _Donut extends StatelessWidget {
     required this.total,
     required this.selected,
     required this.size,
+    this.compact = false,
   });
 
   final List<DonutSlice> slices;
   final int total;
   final String selected;
   final double size;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -220,6 +247,7 @@ class _Donut extends StatelessWidget {
             total: total,
             selected: selected,
             progress: progress,
+            stroke: compact ? 14 : 22,
           ),
           child: child,
         ),
@@ -227,22 +255,22 @@ class _Donut extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
+              Text(
                 'Total',
                 style: TextStyle(
                   color: AppColors.inkSoft,
-                  fontSize: 12.5,
+                  fontSize: compact ? 10.5 : 12.5,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               FittedBox(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 30),
+                  padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 30),
                   child: Text(
                     euro(total),
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppColors.ink,
-                      fontSize: 22,
+                      fontSize: compact ? 16 : 22,
                       height: 1.15,
                       fontWeight: FontWeight.w900,
                     ),
@@ -263,16 +291,17 @@ class _DonutPainter extends CustomPainter {
     required this.total,
     required this.selected,
     required this.progress,
+    required this.stroke,
   });
 
   final List<DonutSlice> slices;
   final int total;
   final String selected;
   final double progress;
+  final double stroke;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const stroke = 22.0;
     final rect = (Offset.zero & size).deflate(stroke / 2 + 3);
     // Hueco fino (unos 2 px) entre porciones, del color de la tarjeta.
     final gap = slices.length > 1 ? 2.2 / (rect.width / 2) : 0.0;
@@ -298,7 +327,8 @@ class _DonutPainter extends CustomPainter {
       old.progress != progress ||
       old.selected != selected ||
       old.slices != slices ||
-      old.total != total;
+      old.total != total ||
+      old.stroke != stroke;
 }
 
 class _LegendRow extends StatelessWidget {
@@ -308,6 +338,7 @@ class _LegendRow extends StatelessWidget {
     required this.selected,
     required this.dimmed,
     required this.onTap,
+    this.compact = false,
   });
 
   final DonutSlice slice;
@@ -315,6 +346,10 @@ class _LegendRow extends StatelessWidget {
   final bool selected;
   final bool dimmed;
   final VoidCallback? onTap;
+
+  /// En el móvil: nombre arriba e importe y porcentaje debajo, en pequeño,
+  /// para que quepa al lado del anillo.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -334,8 +369,10 @@ class _LegendRow extends StatelessWidget {
             onTap: onTap,
             borderRadius: BorderRadius.circular(12),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-              child: Row(
+              padding: compact
+                  ? const EdgeInsets.symmetric(horizontal: 6, vertical: 5)
+                  : const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+              child: compact ? _compactRow(percent) : Row(
                 children: [
                   Container(
                     width: 12,
@@ -388,4 +425,58 @@ class _LegendRow extends StatelessWidget {
       ),
     );
   }
+
+  Widget _compactRow(int percent) => Row(
+    children: [
+      Container(
+        width: 9,
+        height: 9,
+        decoration: BoxDecoration(color: slice.color, shape: BoxShape.circle),
+      ),
+      const SizedBox(width: 8),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              slice.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: AppColors.ink,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 1),
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    euro(slice.cents),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.ink,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                Text(
+                  '  ·  $percent %',
+                  maxLines: 1,
+                  style: const TextStyle(
+                    color: AppColors.inkSoft,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
 }

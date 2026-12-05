@@ -540,6 +540,8 @@ class _DocumentsTabState extends State<DocumentsTab> {
     }).toList();
     final width = MediaQuery.sizeOf(context).width;
     final horizontalPadding = width >= 900 ? 28.0 : 16.0;
+    // En el móvil, más compacto (como Agenda y Gastos).
+    final phone = width < 600;
 
     return Stack(
       fit: StackFit.expand,
@@ -568,20 +570,27 @@ class _DocumentsTabState extends State<DocumentsTab> {
                       Center(
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 520),
+                          // Mismo botón que «Añadir actividad»: en el móvil,
+                          // píldora del ancho de su texto.
                           child: SizedBox(
-                            width: double.infinity,
-                            height: 54,
+                            width: phone ? null : double.infinity,
+                            height: phone ? 42 : 50,
                             child: FilledButton.icon(
                               onPressed: uploading ? null : upload,
                               style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFF2F8051),
+                                backgroundColor: const Color(0xFF388A4A),
                                 foregroundColor: Colors.white,
+                                padding: phone
+                                    ? const EdgeInsets.symmetric(horizontal: 26)
+                                    : null,
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(17),
+                                  borderRadius: BorderRadius.circular(
+                                    phone ? 21 : 18,
+                                  ),
                                 ),
-                                textStyle: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
+                                textStyle: TextStyle(
+                                  fontSize: phone ? 14 : 15,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                               icon: uploading
@@ -593,7 +602,10 @@ class _DocumentsTabState extends State<DocumentsTab> {
                                         color: Colors.white,
                                       ),
                                     )
-                                  : const Icon(Icons.upload_file_rounded),
+                                  : Icon(
+                                      Icons.upload_file_rounded,
+                                      size: phone ? 20 : null,
+                                    ),
                               label: Text(
                                 uploading
                                     ? 'Subiendo archivo…'
@@ -603,24 +615,26 @@ class _DocumentsTabState extends State<DocumentsTab> {
                           ),
                         ),
                       ),
-                    const SizedBox(height: 17),
+                    SizedBox(height: phone ? 12 : 17),
                     TextField(
                       onChanged: (value) => setState(() => searchQuery = value),
                       textInputAction: TextInputAction.search,
                       decoration: InputDecoration(
                         hintText: 'Buscar archivo...',
-                        hintStyle: const TextStyle(
-                          color: Color(0xFF8A9086),
-                          fontSize: 14,
+                        hintStyle: TextStyle(
+                          color: const Color(0xFF8A9086),
+                          fontSize: phone ? 13.5 : 14,
                         ),
-                        prefixIcon: const Icon(
+                        prefixIcon: Icon(
                           Icons.search_rounded,
-                          color: Color(0xFF6D786D),
+                          size: phone ? 20 : null,
+                          color: const Color(0xFF6D786D),
                         ),
                         filled: true,
                         fillColor: const Color(0xFFFFFEFA),
-                        contentPadding: const EdgeInsets.symmetric(
-                          vertical: 14,
+                        isDense: phone,
+                        contentPadding: EdgeInsets.symmetric(
+                          vertical: phone ? 11 : 14,
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
@@ -637,7 +651,7 @@ class _DocumentsTabState extends State<DocumentsTab> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 17),
+                    SizedBox(height: phone ? 12 : 17),
                     if (loading)
                       const SkeletonList(
                         count: 3,

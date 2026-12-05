@@ -187,6 +187,9 @@ class _EditionsPageState extends State<EditionsPage> {
               key: form,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                // Todo a lo ancho y con la misma separación, como el resto
+                // de formularios.
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   TextFormField(
                     controller: title,
@@ -195,13 +198,13 @@ class _EditionsPageState extends State<EditionsPage> {
                     ),
                     validator: requiredValue,
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   TextFormField(
                     controller: venue,
                     decoration: const InputDecoration(labelText: 'Recinto'),
                     validator: requiredValue,
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   TextField(
                     controller: description,
                     decoration: const InputDecoration(
@@ -209,7 +212,7 @@ class _EditionsPageState extends State<EditionsPage> {
                     ),
                     maxLines: 2,
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   Row(
                     children: [
                       Expanded(
@@ -224,9 +227,14 @@ class _EditionsPageState extends State<EditionsPage> {
                             if (d != null) update(() => start = d);
                           },
                           icon: const Icon(Icons.calendar_month),
-                          label: Text('Desde ${dateFormat.format(start)}'),
+                          label: Text(
+                            'Desde ${dateFormat.format(start)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: TextButton.icon(
                           onPressed: () async {
@@ -239,7 +247,11 @@ class _EditionsPageState extends State<EditionsPage> {
                             if (d != null) update(() => end = d);
                           },
                           icon: const Icon(Icons.event),
-                          label: Text('Hasta ${dateFormat.format(end)}'),
+                          label: Text(
+                            'Hasta ${dateFormat.format(end)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ),
                     ],
@@ -603,13 +615,21 @@ class _EditionsPageState extends State<EditionsPage> {
                                   fontWeight: FontWeight.w900,
                                 ),
                               ),
+                              // Flexible: con letra grande se recorta en vez
+                              // de salirse de la cabecera.
                               if (!compact)
-                                Text(
-                                  'Tus ediciones',
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.8),
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
+                                Flexible(
+                                  child: Text(
+                                    'Tus ediciones',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.8,
+                                      ),
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
                             ],
@@ -726,14 +746,20 @@ class _EditionsPageState extends State<EditionsPage> {
                     ),
                   ),
                   SizedBox(height: compact ? 2 : 8),
-                  Text(
-                    'Todo listo para organizar un gran encuentro.',
-                    maxLines: compact ? 3 : null,
-                    overflow: compact ? TextOverflow.ellipsis : null,
-                    style: TextStyle(
-                      fontSize: compact ? 13 : 18,
-                      height: compact ? 1.25 : 1.35,
-                      color: const Color(0xFF172920),
+                  // Flexible: con letra grande, la frase se recorta en vez
+                  // de salirse de la tarjeta (que tiene alto fijo).
+                  Flexible(
+                    child: Text(
+                      'Todo listo para organizar un gran encuentro.',
+                      maxLines: compact ? 3 : null,
+                      overflow: compact
+                          ? TextOverflow.ellipsis
+                          : TextOverflow.fade,
+                      style: TextStyle(
+                        fontSize: compact ? 13 : 18,
+                        height: compact ? 1.25 : 1.35,
+                        color: const Color(0xFF172920),
+                      ),
                     ),
                   ),
                 ],
@@ -777,12 +803,16 @@ class _EditionsPageState extends State<EditionsPage> {
                 Icon(icon, size: 22, color: foreground),
                 const SizedBox(width: 8),
               ],
-              Text(
-                label,
-                style: TextStyle(
-                  color: foreground,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: foreground,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -942,12 +972,18 @@ class _EditionsPageState extends State<EditionsPage> {
                                   color: const Color(0xFF8A5A00),
                                 ),
                                 const SizedBox(width: 4),
-                                Text(
-                                  countdown,
-                                  style: TextStyle(
-                                    color: const Color(0xFF8A5A00),
-                                    fontSize: compact ? 11 : 14,
-                                    fontWeight: FontWeight.w700,
+                                // Si la tarjeta es estrecha, se recorta con
+                                // «…» en vez de salirse.
+                                Flexible(
+                                  child: Text(
+                                    countdown,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: const Color(0xFF8A5A00),
+                                      fontSize: compact ? 11 : 14,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
                               ],
