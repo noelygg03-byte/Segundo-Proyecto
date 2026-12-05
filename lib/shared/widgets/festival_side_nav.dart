@@ -18,6 +18,7 @@ class FestivalSideNav extends StatefulWidget {
     required this.onSelected,
     required this.profileName,
     required this.onProfile,
+    this.profileImageUrl,
     super.key,
   });
 
@@ -27,6 +28,9 @@ class FestivalSideNav extends StatefulWidget {
 
   /// Nombre del usuario, para la inicial del círculo del perfil.
   final String profileName;
+
+  /// Foto de perfil; sin ella se ve la inicial.
+  final String? profileImageUrl;
   final VoidCallback onProfile;
 
   /// Ancho plegado (solo iconos). El contenido reserva este hueco.
@@ -145,6 +149,14 @@ class _FestivalSideNavState extends State<FestivalSideNav> {
                             leading: CircleAvatar(
                               radius: 15,
                               backgroundColor: const Color(0xFFE7F2DF),
+                              foregroundImage: widget.profileImageUrl == null
+                                  ? null
+                                  : NetworkImage(widget.profileImageUrl!),
+                              // Si la foto falla, queda la inicial debajo.
+                              onForegroundImageError:
+                                  widget.profileImageUrl == null
+                                  ? null
+                                  : (_, _) {},
                               child: Text(
                                 initial,
                                 style: const TextStyle(

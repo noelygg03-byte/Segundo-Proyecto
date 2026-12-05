@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../auth/auth_repository.dart';
+import '../auth/avatar_repository.dart';
 import '../../shared/edition_cover.dart';
 import '../../shared/format.dart';
 import '../../shared/design/tokens.dart';
@@ -31,11 +32,25 @@ class _EditionsPageState extends State<EditionsPage> {
   List<Map<String, dynamic>> items = [];
   String? error;
   String? profileName;
+  final avatarRepo = AvatarRepository(Supabase.instance.client);
+
+  /// Foto de perfil (URL firmada); null muestra el icono de persona.
+  String? avatarUrl;
   @override
   void initState() {
     super.initState();
     load();
     loadProfileName();
+    loadAvatar();
+  }
+
+  Future<void> loadAvatar() async {
+    try {
+      final url = await avatarRepo.loadAvatarUrl();
+      if (mounted) setState(() => avatarUrl = url);
+    } catch (_) {
+      // Sin foto se ve el icono de siempre.
+    }
   }
 
   Future<void> loadProfileName() async {
@@ -91,6 +106,12 @@ class _EditionsPageState extends State<EditionsPage> {
         email: email == null || email.isEmpty ? 'No disponible' : email,
         editionName: _associatedEditionName(),
         onSave: authRepo.updateDisplayName,
+        avatarUrl: avatarUrl,
+        onPickAvatar: avatarRepo.pickAndUpload,
+        onRemoveAvatar: avatarRepo.remove,
+        onAvatarChanged: (url) {
+          if (mounted) setState(() => avatarUrl = url);
+        },
       ),
     );
     if (updatedName != null && mounted) {
@@ -676,11 +697,18 @@ class _EditionsPageState extends State<EditionsPage> {
                             ),
                           ),
                         SizedBox(width: compact ? 6 : 10),
-                        HeaderIconButton(
-                          icon: Icons.person_outline_rounded,
-                          tooltip: 'Mi perfil',
-                          onPressed: showProfile,
-                        ),
+                        if (avatarUrl != null)
+                          _AvatarHeaderButton(
+                            url: avatarUrl!,
+                            size: compact ? 36 : 42,
+                            onPressed: showProfile,
+                          )
+                        else
+                          HeaderIconButton(
+                            icon: Icons.person_outline_rounded,
+                            tooltip: 'Mi perfil',
+                            onPressed: showProfile,
+                          ),
                         SizedBox(width: compact ? 6 : 10),
                         HeaderIconButton(
                           icon: Icons.logout_rounded,
@@ -1068,6 +1096,41 @@ class _EditionsPageState extends State<EditionsPage> {
       EmptyState(icon: icon, title: title, message: subtitle, problem: problem);
 }
 
+/// Botón «Mi perfil» de la cabecera cuando el usuario tiene foto: la foto en
+/// un círculo del mismo tamaño que los demás botones.
+class _AvatarHeaderButton extends StatelessWidget {
+  const _AvatarHeaderButton({
+    required this.url,
+    required this.size,
+    required this.onPressed,
+  });
+
+  final String url;
+  final double size;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: 'Mi perfil',
+    child: Material(
+      type: MaterialType.transparency,
+      shape: CircleBorder(
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.6), width: 2),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onPressed,
+        child: Ink.image(
+          image: NetworkImage(url),
+          fit: BoxFit.cover,
+          width: size,
+          height: size,
+        ),
+      ),
+    ),
+  );
+}
+
 /// Diálogo «Mi perfil». Se abre desde el inicio y desde el menú lateral de
 /// una edición en el ordenador.
 class ProfileDialog extends StatefulWidget {
@@ -1076,6 +1139,10 @@ class ProfileDialog extends StatefulWidget {
     required this.email,
     required this.editionName,
     required this.onSave,
+    this.avatarUrl,
+    this.onPickAvatar,
+    this.onRemoveAvatar,
+    this.onAvatarChanged,
     super.key,
   });
 
@@ -1083,6 +1150,16 @@ class ProfileDialog extends StatefulWidget {
   final String email;
   final String? editionName;
   final Future<void> Function(String) onSave;
+
+  /// Foto actual (URL firmada) o null para mostrar la inicial.
+  final String? avatarUrl;
+
+  /// Elige y sube una foto nueva; devuelve su URL o null si se cancela.
+  final Future<String?> Function()? onPickAvatar;
+  final Future<void> Function()? onRemoveAvatar;
+
+  /// Avisa a quien abrió el diálogo de que la foto ha cambiado.
+  final ValueChanged<String?>? onAvatarChanged;
 
   @override
   State<ProfileDialog> createState() => _ProfileDialogState();
@@ -1092,11 +1169,106 @@ class _ProfileDialogState extends State<ProfileDialog> {
   late final TextEditingController nameController;
   bool saving = false;
   String? saveError;
+  late String? avatarUrl = widget.avatarUrl;
+  bool avatarBusy = false;
+  String? avatarError;
 
   @override
   void initState() {
     super.initState();
     nameController = TextEditingController(text: widget.name);
+  }
+
+  Future<void> _changeAvatar(Future<String?> Function() action) async {
+    setState(() {
+      avatarBusy = true;
+      avatarError = null;
+    });
+    try {
+      final previous = avatarUrl;
+      final url = await action();
+      if (!mounted) return;
+      setState(() => avatarUrl = url);
+      if (url != previous) widget.onAvatarChanged?.call(url);
+    } catch (error) {
+      if (mounted) setState(() => avatarError = avatarErrorMessage(error));
+    } finally {
+      if (mounted) setState(() => avatarBusy = false);
+    }
+  }
+
+  Future<void> pickAvatar() async {
+    final pick = widget.onPickAvatar;
+    if (pick == null) return;
+    // Cancelar el selector deja la foto que había.
+    await _changeAvatar(() async => await pick() ?? avatarUrl);
+  }
+
+  Future<void> removeAvatar() async {
+    final remove = widget.onRemoveAvatar;
+    if (remove == null) return;
+    await _changeAvatar(() async {
+      await remove();
+      return null;
+    });
+  }
+
+  Widget _avatarCircle(String initial) {
+    final fallback = Center(
+      child: Text(
+        initial,
+        style: const TextStyle(
+          color: AppColors.greenDeep,
+          fontSize: 42,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+    );
+    return Container(
+      width: 92,
+      height: 92,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: AppColors.mint,
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white, width: 4),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.greenDeep.withValues(alpha: 0.2),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (avatarUrl == null)
+            fallback
+          else
+            Image.network(
+              avatarUrl!,
+              fit: BoxFit.cover,
+              // Si la foto no carga, se ve la inicial.
+              errorBuilder: (_, _, _) => fallback,
+            ),
+          if (avatarBusy)
+            const ColoredBox(
+              color: Color(0x66000000),
+              child: Center(
+                child: SizedBox(
+                  width: 26,
+                  height: 26,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -1241,31 +1413,50 @@ class _ProfileDialogState extends State<ProfileDialog> {
                       right: 0,
                       bottom: 0,
                       child: Center(
-                        child: Container(
-                          width: 92,
+                        child: SizedBox(
+                          width: 100,
                           height: 92,
-                          decoration: BoxDecoration(
-                            color: AppColors.mint,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 4),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.greenDeep.withValues(
-                                  alpha: 0.2,
-                                ),
-                                blurRadius: 14,
-                                offset: const Offset(0, 6),
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Positioned(
+                                left: 4,
+                                child: _avatarCircle(initial),
                               ),
+                              if (widget.onPickAvatar != null)
+                                Positioned(
+                                  right: -4,
+                                  bottom: 0,
+                                  child: Material(
+                                    color: AppColors.green,
+                                    shape: const CircleBorder(
+                                      side: BorderSide(
+                                        color: Colors.white,
+                                        width: 3,
+                                      ),
+                                    ),
+                                    child: IconButton(
+                                      tooltip: avatarUrl == null
+                                          ? 'Poner foto'
+                                          : 'Cambiar foto',
+                                      onPressed: avatarBusy || saving
+                                          ? null
+                                          : pickAvatar,
+                                      iconSize: 18,
+                                      constraints:
+                                          const BoxConstraints.tightFor(
+                                            width: 36,
+                                            height: 36,
+                                          ),
+                                      padding: EdgeInsets.zero,
+                                      color: Colors.white,
+                                      icon: const Icon(
+                                        Icons.photo_camera_rounded,
+                                      ),
+                                    ),
+                                  ),
+                                ),
                             ],
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            initial,
-                            style: const TextStyle(
-                              color: AppColors.greenDeep,
-                              fontSize: 42,
-                              fontWeight: FontWeight.w900,
-                            ),
                           ),
                         ),
                       ),
@@ -1299,6 +1490,31 @@ class _ProfileDialogState extends State<ProfileDialog> {
                         fontSize: 14,
                       ),
                     ),
+                    if (avatarUrl != null && widget.onRemoveAvatar != null)
+                      TextButton.icon(
+                        onPressed: avatarBusy || saving ? null : removeAvatar,
+                        style: TextButton.styleFrom(
+                          foregroundColor: const Color(0xFF8E1B1B),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          size: 18,
+                        ),
+                        label: const Text('Quitar foto'),
+                      ),
+                    if (avatarError != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          avatarError!,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
                     const SizedBox(height: 20),
                     _editableNameField(),
                     const SizedBox(height: 12),

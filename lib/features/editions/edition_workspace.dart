@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../auth/auth_repository.dart';
+import '../auth/avatar_repository.dart';
 import '../auth/auth_page.dart';
 import '../agenda/agenda_tab.dart';
 import '../documents/documents_tab.dart';
@@ -58,6 +59,7 @@ class _EditionWorkspaceState extends State<EditionWorkspace>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _loadProfileName();
+    _loadAvatar();
   }
 
   @override
@@ -338,6 +340,20 @@ class _EditionWorkspaceState extends State<EditionWorkspace>
     }
   }
 
+  late final _avatarRepo = AvatarRepository(Supabase.instance.client);
+
+  /// Foto de perfil (URL firmada) para el menú lateral; null = inicial.
+  String? _avatarUrl;
+
+  Future<void> _loadAvatar() async {
+    try {
+      final url = await _avatarRepo.loadAvatarUrl();
+      if (mounted) setState(() => _avatarUrl = url);
+    } catch (_) {
+      // Sin foto se ve la inicial.
+    }
+  }
+
   /// El mismo diálogo «Mi perfil» del inicio, abierto desde el menú lateral.
   Future<void> _showProfile() async {
     final authRepo = AuthRepository(Supabase.instance.client);
@@ -357,6 +373,12 @@ class _EditionWorkspaceState extends State<EditionWorkspace>
         email: email == null || email.isEmpty ? 'No disponible' : email,
         editionName: edition['title'] as String?,
         onSave: authRepo.updateDisplayName,
+        avatarUrl: _avatarUrl,
+        onPickAvatar: _avatarRepo.pickAndUpload,
+        onRemoveAvatar: _avatarRepo.remove,
+        onAvatarChanged: (url) {
+          if (mounted) setState(() => _avatarUrl = url);
+        },
       ),
     );
     if (mounted) {
@@ -511,6 +533,7 @@ class _EditionWorkspaceState extends State<EditionWorkspace>
                         ? _displayName
                         : Supabase.instance.client.auth.currentUser?.email ??
                               '',
+                    profileImageUrl: _avatarUrl,
                     onProfile: _showProfile,
                   ),
                 )
