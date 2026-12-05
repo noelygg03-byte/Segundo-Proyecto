@@ -768,10 +768,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(tester.takeException(), isNull);
 
+    // En el móvil el menú solo muestra iconos: se busca por su descripción.
     await tester.tap(
       find.descendant(
         of: find.byType(FestivalNavBar),
-        matching: find.text('Equipo'),
+        matching: find.byTooltip('Equipo'),
       ),
     );
     await tester.pump();

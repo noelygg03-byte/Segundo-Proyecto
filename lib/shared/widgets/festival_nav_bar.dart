@@ -225,13 +225,14 @@ class _NavButton extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  /// Versión fina de la barra en el móvil.
+  /// Versión fina de la barra en el móvil: solo iconos, como Instagram (el
+  /// nombre sale al mantener pulsado y lo leen los lectores de pantalla).
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final color = selected ? Colors.white : AppColors.inkSoft;
-    return Semantics(
+    final button = Semantics(
       button: true,
       selected: selected,
       label: item.label,
@@ -263,32 +264,35 @@ class _NavButton extends StatelessWidget {
                 child: Icon(
                   selected ? item.activeIcon : item.icon,
                   key: ValueKey(selected),
-                  size: compact ? 22 : 24,
+                  size: compact ? 25 : 24,
                   color: color,
                 ),
               ),
             ),
-            SizedBox(height: compact ? 2 : 3),
-            AnimatedDefaultTextStyle(
-              duration: AppMotion.medium,
-              style: TextStyle(
-                fontFamily: DefaultTextStyle.of(context).style.fontFamily,
-                fontSize: compact ? 10.5 : 11.5,
-                height: 1.1,
-                letterSpacing: 0.1,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: color,
+            if (!compact) ...[
+              const SizedBox(height: 3),
+              AnimatedDefaultTextStyle(
+                duration: AppMotion.medium,
+                style: TextStyle(
+                  fontFamily: DefaultTextStyle.of(context).style.fontFamily,
+                  fontSize: 11.5,
+                  height: 1.1,
+                  letterSpacing: 0.1,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  color: color,
+                ),
+                child: Text(
+                  item.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.fade,
+                  softWrap: false,
+                ),
               ),
-              child: Text(
-                item.label,
-                maxLines: 1,
-                overflow: TextOverflow.fade,
-                softWrap: false,
-              ),
-            ),
+            ],
           ],
         ),
       ),
     );
+    return compact ? Tooltip(message: item.label, child: button) : button;
   }
 }
